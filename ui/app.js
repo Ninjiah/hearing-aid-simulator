@@ -137,32 +137,32 @@ function fitTable(rows) {
 sim.on('fitting', e => fitTable(e.rows)); L.onChange(() => fitTable(lastFit || sim.fitting()));
 
 // ================= ROOM TAB =================
-const ARC = 540.35;
 let clapMsg = null;
+const DOTS = { good: '#fff', ok: '#ffd27a', bad: '#ff9aa8' };
 function setFact(id, v, val, forced) {
-  const el = $(id), st = forced || (v == null ? 'stNone' : v >= 80 ? 'stGood' : v >= 50 ? 'stOk' : 'stBad');
-  el.querySelector('.dot').style.background = v == null ? 'var(--line)' : v >= 80 ? 'var(--blue)' : v >= 50 ? 'var(--amber)' : 'var(--red)';
+  const el = $(id), lvl = v == null ? null : v >= 80 ? 'good' : v >= 50 ? 'ok' : 'bad';
+  const st = forced || (lvl == null ? 'stNone' : { good: 'stGood', ok: 'stOk', bad: 'stBad' }[lvl]);
+  el.querySelector('.dot').style.background = lvl ? DOTS[lvl] : 'rgba(255,255,255,.35)';
   el.querySelector('.st').textContent = t(st); el.querySelector('.vl').textContent = val;
 }
 const SHARP_ST = { none: 'stNoneSharp', once: 'stOnce', sometimes: 'stSometimes', recurring: 'stRecurring' };
+function setBg(cls) { document.body.classList.remove('good', 'ok', 'bad'); if (cls && document.body.classList.contains('envmode')) document.body.classList.add(cls); }
 function renderRoom() {
   const on = room.running, r = room.result;
-  $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('go', !on);
+  $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('stop', on);
   $('rPulse').classList.toggle('on', on); $('rFacts').classList.toggle('hide', !on && !r); $('eClap').disabled = !on;
-  const head = $('rHead'), sub = $('rSub'), arc = $('rArc');
-  const blank = () => { $('rNum').textContent = '–'; arc.style.strokeDashoffset = ARC; $('rTodo').classList.add('hide'); };
+  const head = $('rHead'), sub = $('rSub');
   if (room.state === 'blocked' || room.state === 'muted') {
-    const b = room.state === 'blocked'; head.textContent = t(b ? 'micBlocked' : 'muted'); sub.textContent = t(b ? 'micBlockedSub' : 'mutedSub'); return blank();
+    const b = room.state === 'blocked'; head.textContent = t(b ? 'micBlocked' : 'muted'); sub.textContent = t(b ? 'micBlockedSub' : 'mutedSub'); $('rNum').textContent = '–'; return setBg(null);
   }
   if (!r) {
-    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = t(on ? 'listeningSub' : 'idleSub'); blank();
+    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = t(on ? 'listeningSub' : 'idleSub'); $('rNum').textContent = '–'; setBg(null);
     ['fNoise', 'fSnr', 'fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
   }
-  const col = r.score >= 80 ? 'var(--blue)' : r.score >= 60 ? 'var(--amber)' : 'var(--red)';
-  $('rNum').textContent = r.score; $('rNum').style.color = col; arc.style.stroke = col; arc.style.strokeDashoffset = ARC * (1 - r.score / 100);
+  setBg(r.score >= 80 ? 'good' : r.score >= 60 ? 'ok' : 'bad');
+  $('rNum').textContent = r.score;
   head.textContent = t({ good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', sharp: 'hSharp', wait: 'hWait' }[r.headline]);
-  sub.textContent = clapMsg ? t(clapMsg) : r.headline === 'wait' ? t('sWait') : t({ good: 'sGood', ok: 'sOk', hard: 'sHard', vhard: 'sVhard' }[r.grade]);
-  $('rTodo').innerHTML = (r.headline === 'good' ? ['allGood'] : r.tips.slice(0, 1)).map(k => `<li>${t('s_' + k)}</li>`).join(''); $('rTodo').classList.remove('hide');
+  sub.textContent = clapMsg ? t(clapMsg) : t('s_' + (r.headline === 'good' ? 'allGood' : r.tips[0]));
   const v = r.values, p = r.parts, sh = r.sharp;
   setFact('fNoise', p.noise, `${Math.round(v.noiseA)} dB(A)`);
   setFact('fSnr', v.snr == null ? null : p.snr, v.snr == null ? '' : `${v.snr > 0 ? '+' : ''}${Math.round(v.snr)} dB`, v.snr == null ? 'stWait' : null);
@@ -182,6 +182,7 @@ $('eClap').onclick = async () => {
 // ================= TABS =================
 function showTab() {
   const env = location.hash !== '#simulate';
+  document.body.classList.toggle('envmode', env); if (!env) setBg(null); else renderRoom();
   $('t-env').classList.toggle('hide', !env); $('t-env-about').classList.toggle('hide', !env); $('t-sim').classList.toggle('hide', env);
   $('tab-env').toggleAttribute('aria-current', env); $('tab-sim').toggleAttribute('aria-current', !env);
   if (env) { $('tab-env').setAttribute('aria-current', 'page'); sim.stop(); sim.stopLive(); }

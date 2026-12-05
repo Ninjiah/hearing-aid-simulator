@@ -18,21 +18,21 @@
 
 <!-- ================= ROOM TAB ================= -->
 <main id="t-env" class="room">
-  <div class="ring" aria-live="polite">
-    <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="trk" cx="100" cy="100" r="86"/><circle class="arc" id="rArc" cx="100" cy="100" r="86" stroke-dasharray="540.35" stroke-dashoffset="540.35"/></svg>
-    <div class="mid"><div class="num" id="rNum">–</div><div class="of" data-t="of100"></div><div class="pulse" id="rPulse"></div></div>
+  <div class="rmid" aria-live="polite">
+    <div class="rnum" id="rNum">–</div>
+    <div class="pulse" id="rPulse"></div>
+    <h2 class="rhead" id="rHead"></h2>
+    <p class="rsub" id="rSub"></p>
   </div>
-  <div class="verdict"><h2 id="rHead"></h2><p id="rSub"></p></div>
-  <ul class="todo hide" id="rTodo"></ul>
   <div class="facts hide" id="rFacts">
     <div class="fact" id="fNoise"><i class="dot"></i><span class="nm" data-t="fNoise"></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fSnr"><i class="dot"></i><span class="nm" data-t="fSnr"></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fSharp"><i class="dot"></i><span class="nm" data-t="fSharp"></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fRt"><i class="dot"></i><span class="nm"><span data-t="fRt"></span> <button id="eClap" data-t="clapBtn"></button></span><span class="st"></span><span class="vl"></span></div>
   </div>
-  <button id="eStart" class="go roombtn" data-t="start"></button>
+  <button id="eStart" class="roombtn" data-t="start"></button>
 </main>
-<details class="about" id="t-env-about" style="max-width:560px;margin:0 auto;padding:0 18px 24px"><summary data-t="aboutSum"></summary><p data-t="aboutTxt"></p></details>
+<details class="about" id="t-env-about"><summary data-t="aboutSum"></summary><p data-t="aboutTxt"></p></details>
 
 <!-- ================= SIMULATOR TAB ================= -->
 <div id="t-sim" class="hide">
