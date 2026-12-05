@@ -165,7 +165,8 @@ sim.on('fitting', e => fitTable(e.rows)); L.onChange(() => fitTable(lastFit || s
 
 // ================= ROOM TAB =================
 // note: a short message shown in place of the tip for a few seconds (clap result, headphones, row explanation)
-let note = null, noteT = null, gstep = null;
+let note = null, noteT = null, gstep = null, mleft = 0;
+const noteOr = def => room.measuring && mleft ? t(room.measuring + 'Now', { n: mleft }) : note ? t(note) : def;
 function showNote(key, ms = 6000) { note = key; clearTimeout(noteT); renderRoom(); if (ms) noteT = setTimeout(() => { note = null; renderRoom(); }, ms); }
 const DOTS = { good: '#fff', ok: '#ffd27a', bad: '#ff9aa8' };
 function setFact(id, v, val, forced) {
@@ -184,7 +185,12 @@ function renderRoom() {
   $('lMode').classList.toggle('hide', !room.listening); $('lMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === room.listenMode));
   $('rFacts').classList.toggle('hide', !!g || (!on && !r)); $('eClap').disabled = !on;
   $('rStep').classList.toggle('hide', !g); $('eSkip').classList.toggle('hide', !g);
-  $('eClap').classList.toggle('ping', on && !g && !!r && r.values.rtSource !== 'clap');
+  // measure buttons: the next one not yet measured blinks
+  const mi = room.measuring, done = { eQuiet: room.measured('quiet'), eTalk: room.measured('talk'), eClap: !!r && r.values.rtSource === 'clap' };
+  const next = on && !mi ? ['eQuiet', 'eTalk', 'eClap'].find(id => !done[id]) : null;
+  ['eQuiet', 'eTalk', 'eClap'].forEach(id => { $(id).classList.toggle('ping', id === next); $(id).disabled = !on || (!!mi && id !== 'e' + mi[0].toUpperCase() + mi.slice(1)); });
+  $('eQuiet').textContent = mi === 'quiet' && mleft ? mleft + ' s' : t('quietBtn');
+  $('eTalk').textContent = mi === 'talk' && mleft ? mleft + ' s' : t('talkBtn');
   const head = $('rHead'), sub = $('rSub');
   if (room.state === 'blocked' || room.state === 'muted' || room.state === 'stalled') {
     const k = { blocked: ['micBlocked', 'micBlockedSub'], muted: ['muted', 'mutedSub'], stalled: ['stalledH', 'stalledSub'] }[room.state];
@@ -194,16 +200,16 @@ function renderRoom() {
     setBg(null);
     $('rStep').textContent = t('stepOf', { n: g[0] });
     $('rNum').textContent = gstep.step === 'clap' ? '!' : gstep.left;
-    head.textContent = t(g[1]); sub.textContent = note ? t(note) : t(g[2]); return;
+    head.textContent = t(g[1]); sub.textContent = noteOr(t(g[2])); return;
   }
   if (!r) {
-    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = note && on ? t(note) : t(on ? 'listeningSub' : 'idleSub'); $('rNum').textContent = '–'; setBg(null);
+    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = on ? noteOr(t('listeningSub')) : t('idleSub'); $('rNum').textContent = '–'; setBg(null);
     ['fNoise', 'fSnr', 'fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
   }
   setBg(r.score >= 80 ? 'good' : r.score >= 60 ? 'ok' : 'bad');
   $('rNum').textContent = r.score;
   head.textContent = t({ good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', sharp: 'hSharp', wait: 'hWait' }[r.headline]);
-  sub.textContent = note ? t(note) : t('s_' + (r.headline === 'good' ? 'allGood' : r.tips[0]));
+  sub.textContent = noteOr(t('s_' + (r.headline === 'good' ? 'allGood' : r.tips[0])));
   const v = r.values, p = r.parts, sh = r.sharp;
   setFact('fNoise', p.noise, `${Math.round(v.noiseA)} dB(A)`);
   setFact('fSnr', v.snr == null ? null : p.snr, v.snr == null ? '' : `${v.snr > 0 ? '+' : ''}${Math.round(v.snr)} dB`, v.snr == null ? 'stWait' : null);
@@ -220,7 +226,6 @@ let afterIntro = null;
 async function startRoom() {
   if (!(await room.start())) return;
   if (E.mic.bluetoothInput) showNote('micBt', 8000);
-  room.guided({ quiet: 10, talk: 15 });
 }
 $('eStart').onclick = () => {
   if (room.running) { gstep = null; return room.stop(); }
@@ -228,6 +233,11 @@ $('eStart').onclick = () => {
   startRoom();
 };
 $('eSkip').onclick = () => room.skip();
+room.on('measure', e => {
+  if (e.done) { mleft = 0; showNote(e.ok ? e.phase + 'Ok' : null, e.ok ? 4000 : 0); renderRoom(); return; }
+  mleft = e.left; note = null; renderRoom();
+});
+for (const [id, ph] of [['eQuiet', 'quiet'], ['eTalk', 'talk']]) $(id).onclick = e => { e.stopPropagation(); if (room.measuring === ph) return; room.measure(ph); };
 $('eListen').onclick = () => {
   const on = room.setListen(!room.listening, { audiogram: sim.hl, rule: sim.rule });
   const bt = E.mic.bluetoothPresent || E.mic.bluetoothInput;

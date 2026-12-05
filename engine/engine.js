@@ -169,7 +169,7 @@
       const B = this.analyzer ? this.analyzer.blocks.slice(-Math.round(sec * 10)) : []; if (!B.length) return null;
       return 10 * Math.log10(B.reduce((s, b) => s + 10 ** (b.la / 10), 0) / B.length);
     }
-    stop() { if (!this._stop) return; this._stop(); this._stop = null; this.emit('state', { state: 'idle' }); }
+    stop() { if (!this._stop) return; if (this._m) this._m.cancel(); this._stop(); this._stop = null; this.emit('state', { state: 'idle' }); }
   }
 
   // ======================================================================
@@ -272,6 +272,21 @@
       this._g = null; this.emit('step', { step: 'done', clap: r }); this._tick();
       return r;
     }
+    // Measure one phase on demand: 'quiet' (background) or 'talk' (usual talker). Replaces any earlier measurement of that phase.
+    // Emits 'measure' {phase, left} each second, then {phase, done:true, ok}. Resolves true when completed.
+    measure(phase, sec) {
+      if (!this._stop || !this.analyzer.tagged[phase]) return Promise.resolve(false);
+      const an = this.analyzer; if (this._m) this._m.cancel();
+      an.tagged[phase] = []; an.phase = phase; sec = sec || (phase === 'quiet' ? 10 : 15);
+      return new Promise(res => {
+        let left = sec; const m = this._m = { phase, cancel: () => fin(false) };
+        const fin = ok => { clearInterval(iv); if (this._m === m) { this._m = null; an.phase = 'live'; } if (!ok) an.tagged[phase] = []; this.emit('measure', { phase, done: true, ok }); this._tick(); res(ok); };
+        this.emit('measure', { phase, left });
+        const iv = setInterval(() => { if (!this._stop) return fin(false); left--; if (left <= 0) fin(true); else this.emit('measure', { phase, left }); }, 1000);
+      });
+    }
+    get measuring() { return this._m ? this._m.phase : null; }
+    measured(phase) { return !!(this.analyzer && this.analyzer.tagged[phase] && this.analyzer.tagged[phase].length >= 20); }
     skip() { if (this._g) { this._g = null; if (this.analyzer) { this.analyzer.phase = 'live'; this.analyzer.clapWatch = null; } this.emit('step', { step: 'aborted' }); } }
     get guiding() { return !!this._g; }
     _set(s) { this.state = s; this.emit('state', { state: s }); }

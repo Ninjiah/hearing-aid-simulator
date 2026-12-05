@@ -163,3 +163,8 @@ body.envmode .lang{margin-left:6px}
 .caladj .go{min-height:56px;padding:0 22px}
 .calref{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:14px 0 0}.calref input{width:100px}
 .ical{display:inline-block;margin-top:10px;color:inherit;font-weight:600}
+.fact .nm{display:flex;align-items:center;min-width:0}
+.fact .nm>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fact .nm button{flex:none;margin-left:6px;padding:2px 9px}
+@media (max-width:380px){.fact{gap:6px;padding:0 8px}.fact .vl{min-width:44px;font-size:12px}.fact .nm button{padding:2px 7px}}
+@media (max-width:380px){.roomlisten{font-size:15px;gap:6px;padding:0 6px}.roomlisten svg{width:22px;height:22px}}

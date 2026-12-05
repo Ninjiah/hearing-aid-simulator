@@ -22,6 +22,7 @@ await room.start();   // asks for the microphone; must be called from a tap/clic
 room.stop();
 const c = await room.clap();  // {ok:true, rt} or {ok:false, why}
 await room.guided({ quiet: 10, talk: 15 });  // guided check, emits 'step'; room.skip() jumps to free listening
+room.measure('quiet' | 'talk', sec?);           // on-demand measurement (default 10 s / 15 s), emits 'measure' {phase,left} / {phase,done,ok}; kept until re-measured. room.measured(phase), room.measuring
 room.setListen(true, { audiogram, rule });  // hear the room live through the hearing aid (perceived), headphones only
 room.setListenMode('aid' | 'child');           // 'child' (default): HA + hearing loss; 'aid': HA output only, trimmed -20 dB. Saved as hs_listenMode.
 ```
