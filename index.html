@@ -3,11 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#121821">
+<meta name="theme-color" content="#2a3442">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ljudmiljö">
 <title>Ljudmiljö och hörapparat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=ca21f0da">
+<link rel="stylesheet" href="ui/app.css?v=272fa2bb">
 </head>
 <body>
 <nav class="tabbar" aria-label="Sections"><div class="wrap">
@@ -25,12 +32,15 @@
     <p class="rsub" id="rSub"></p>
   </div>
   <div class="facts hide" id="rFacts">
-    <div class="fact" id="fNoise"><i class="dot"></i><span class="nm" data-t="fNoise"></span><span class="st"></span><span class="vl"></span></div>
-    <div class="fact" id="fSnr"><i class="dot"></i><span class="nm" data-t="fSnr"></span><span class="st"></span><span class="vl"></span></div>
-    <div class="fact" id="fSharp"><i class="dot"></i><span class="nm" data-t="fSharp"></span><span class="st"></span><span class="vl"></span></div>
-    <div class="fact" id="fRt"><i class="dot"></i><span class="nm"><span data-t="fRt"></span> <button id="eClap" data-t="clapBtn"></button></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fNoise"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 15c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/></svg></i><span class="nm" data-t="fNoise"></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fSnr"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-5 4v-4H4z"/></svg></i><span class="nm" data-t="fSnr"></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fSharp"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></svg></i><span class="nm" data-t="fSharp"></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fRt"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><path d="M9 8.5a5 5 0 0 1 0 7M13 5.5a9 9 0 0 1 0 13M17 3a12.5 12.5 0 0 1 0 18"/></svg></i><span class="nm"><span data-t="fRt"></span> <button id="eClap" data-t="clapBtn"></button></span><span class="st"></span><span class="vl"></span></div>
   </div>
-  <button id="eStart" class="roombtn" data-t="start"></button>
+  <div class="rbtns">
+    <button id="eStart" class="roombtn" data-t="start"></button>
+    <button id="eListen" class="roomlisten" disabled data-ta="listenAria" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg></button>
+  </div>
 </main>
 <details class="about" id="t-env-about"><summary data-t="aboutSum"></summary><p data-t="aboutTxt"></p></details>
 
@@ -139,10 +149,10 @@
 
 <!-- engine (no UI) -->
 <script src="engine/dsp.js?v=6c0de986"></script>
-<script src="engine/engine.js?v=2b3e6569"></script>
+<script src="engine/engine.js?v=fe02a547"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=9a359261"></script>
+<script src="ui/i18n.js?v=4a9efcd0"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=25b97f23"></script>
+<script src="ui/app.js?v=7d881d3d"></script>
 </body>
 </html>

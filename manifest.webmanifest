@@ -1,0 +1,16 @@
+{
+  "name": "Ljudmiljö och hörapparat",
+  "short_name": "Ljudmiljö",
+  "description": "Mät hur lätt det är att höra tal i ett rum med hörapparat, och hör rummet som en hörapparatanvändare.",
+  "lang": "sv",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2a3442",
+  "theme_color": "#2a3442",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

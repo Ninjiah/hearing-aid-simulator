@@ -6,6 +6,7 @@ Live: https://ninjiah.github.io/hearing-aid-simulator/
 
 - **Ljudmiljö / Room score** (opening tab): live microphone, no settings. Scores background noise, speech above noise, echo and sharp sounds against targets for hearing aid users, with one tip at a time.
 - **Simulera hörsel / Simulate hearing**: draw an audiogram and compare normal hearing, the loss unaided, the hearing aid output and the aided perception.
+- **Installable app:** on iPhone tap Share, then "Add to Home Screen"; on Android, "Install app". Works offline after the first visit.
 - **room/**: a second, minimal full-screen interface on the same engine (colour = result).
 
 All audio is processed on the device. Nothing is recorded or uploaded.
@@ -23,7 +24,7 @@ scenes/*.mp3       example audio
 docs/ENGINE.md     engine API for building new interfaces
 ```
 
-No build step for the website. `python3 build.py` makes `dist/standalone.html`, a single self-contained file for offline use and the Claude preview. `gen_scenes.py` regenerates the example scenes with Piper TTS (Swedish NST voice, CC0; LibriTTS voices, CC BY 4.0). `node test/t1.js` and `node test/t2.js` check the DSP.
+Run `python3 build.py` after every change: it stamps version hashes on the engine/ui files (cache busting), regenerates `sw.js` (offline/installable app) and makes `dist/standalone.html`, a single self-contained file for offline use and the Claude preview. `gen_scenes.py` regenerates the example scenes with Piper TTS (Swedish NST voice, CC0; LibriTTS voices, CC BY 4.0). `node test/t1.js` and `node test/t2.js` check the DSP.
 
 ## Limits
 

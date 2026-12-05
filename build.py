@@ -16,6 +16,14 @@ def stamp(page):
     open(page, 'w', encoding='utf-8').write(html)
 for page in ('index.html', 'room/index.html'):
     stamp(page)
+
+# 2) service worker for the installable app: precache the current versioned files.
+#    Pages are fetched network-first (updates arrive as soon as online), versioned files cache-first.
+assets = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']
+assets += re.findall(r'(?:src|href)="((?:engine|ui)/[^"]+\?v=[0-9a-f]+)"', open('index.html', encoding='utf-8').read())
+ver = hashlib.sha1(''.join(assets).encode()).hexdigest()[:8]
+sw = open('sw.template.js', encoding='utf-8').read().replace('__VERSION__', ver).replace('__ASSETS__', json.dumps(assets))
+open('sw.js', 'w', encoding='utf-8').write(sw)
 src = open('index.html', encoding='utf-8').read()
 src = re.sub(r'<link rel="stylesheet" href="ui/app.css[^"]*">', lambda m: '<style>\n' + open('ui/app.css', encoding='utf-8').read() + '</style>', src)
 def inline(m):
@@ -25,7 +33,8 @@ def inline(m):
         mp3 = [base64.b64encode(open(n, 'rb').read()).decode() for n in names]
         code += '\nwindow.SCENES.forEach((s, i) => { s.mp3 = ' + json.dumps(mp3) + '[i]; });\n'
     return '<script>\n' + code.replace('</script', '<\\/script') + '\n</script>'
-out = re.sub(r'<script src="([^"]+)"></script>', inline, src)
+out = re.sub(r'<script src="([^"]+)"></script>', inline, src).replace('<body>', '<body><script>window.NO_SW = true;</script>', 1)
+out = re.sub(r'<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n?', '', out)
 os.makedirs('dist', exist_ok=True)
 open('dist/standalone.html', 'w', encoding='utf-8').write(out)
 print('dist/standalone.html', len(out))

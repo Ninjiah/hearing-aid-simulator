@@ -142,7 +142,7 @@ const DOTS = { good: '#fff', ok: '#ffd27a', bad: '#ff9aa8' };
 function setFact(id, v, val, forced) {
   const el = $(id), lvl = v == null ? null : v >= 80 ? 'good' : v >= 50 ? 'ok' : 'bad';
   const st = forced || (lvl == null ? 'stNone' : { good: 'stGood', ok: 'stOk', bad: 'stBad' }[lvl]);
-  el.querySelector('.dot').style.background = lvl ? DOTS[lvl] : 'rgba(255,255,255,.35)';
+  const d = el.querySelector('.dot'); d.style.background = lvl ? DOTS[lvl] : ''; d.style.color = lvl ? '#121821' : '';
   el.querySelector('.st').textContent = t(st); el.querySelector('.vl').textContent = val;
 }
 const SHARP_ST = { none: 'stNoneSharp', once: 'stOnce', sometimes: 'stSometimes', recurring: 'stRecurring' };
@@ -150,13 +150,13 @@ function setBg(cls) { document.body.classList.remove('good', 'ok', 'bad'); if (c
 function renderRoom() {
   const on = room.running, r = room.result;
   $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('stop', on);
-  $('rPulse').classList.toggle('on', on); $('rFacts').classList.toggle('hide', !on && !r); $('eClap').disabled = !on;
+  $('rPulse').classList.toggle('on', on); $('eListen').disabled = !on; $('eListen').setAttribute('aria-pressed', room.listening); $('rFacts').classList.toggle('hide', !on && !r); $('eClap').disabled = !on;
   const head = $('rHead'), sub = $('rSub');
   if (room.state === 'blocked' || room.state === 'muted') {
     const b = room.state === 'blocked'; head.textContent = t(b ? 'micBlocked' : 'muted'); sub.textContent = t(b ? 'micBlockedSub' : 'mutedSub'); $('rNum').textContent = '–'; return setBg(null);
   }
   if (!r) {
-    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = t(on ? 'listeningSub' : 'idleSub'); $('rNum').textContent = '–'; setBg(null);
+    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = clapMsg && on ? t(clapMsg) : t(on ? 'listeningSub' : 'idleSub'); $('rNum').textContent = '–'; setBg(null);
     ['fNoise', 'fSnr', 'fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
   }
   setBg(r.score >= 80 ? 'good' : r.score >= 60 ? 'ok' : 'bad');
@@ -172,6 +172,12 @@ function renderRoom() {
 room.on('state', renderRoom); room.on('update', () => { if (clapMsg !== 'clapNow') renderRoom(); }); L.onChange(renderRoom);
 room.on('sharp', () => { const el = $('fSharp'); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700); });
 $('eStart').onclick = () => room.running ? room.stop() : room.start();
+$('eListen').onclick = () => {
+  const on = room.setListen(!room.listening, { audiogram: sim.hl, rule: sim.rule });
+  clapMsg = on ? 'listenOn' : 'listenOff'; renderRoom();
+  clearTimeout($('eListen')._t); $('eListen')._t = setTimeout(() => { if (clapMsg === 'listenOn' || clapMsg === 'listenOff') { clapMsg = null; renderRoom(); } }, 5000);
+};
+room.on('listen', renderRoom);
 $('eClap').onclick = async () => {
   $('eClap').disabled = true; clapMsg = 'clapNow'; $('rSub').textContent = t('clapNow');
   const r = await room.clap();
@@ -192,4 +198,5 @@ window.addEventListener('hashchange', showTab);
 fitTable(sim.fitting());
 L.apply();
 showTab();
+if ('serviceWorker' in navigator && !window.NO_SW && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

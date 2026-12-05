@@ -21,9 +21,10 @@ room.on('update', r => { /* every second */ });
 await room.start();   // asks for the microphone; must be called from a tap/click
 room.stop();
 const c = await room.clap();  // {ok:true, rt} or {ok:false, why}
+room.setListen(true, { audiogram, rule });  // hear the room live through the hearing aid (perceived), headphones only
 ```
 
-Properties: `running`, `state`, `result` (last update).
+Properties: `running`, `state`, `result` (last update), `listening`.
 
 Events:
 
@@ -33,6 +34,7 @@ Events:
 | `update` | result object, below |
 | `sharp` | `{level, stats}` each time a sharp sound is heard |
 | `clap` | same as the `clap()` result |
+| `listen` | `{on}` when listen-through-the-aid starts or stops |
 
 Result object:
 

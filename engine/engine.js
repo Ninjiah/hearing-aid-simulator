@@ -3,7 +3,7 @@
    See docs/ENGINE.md for the API. Requires dsp.js to be loaded first. */
 (function (root) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const PLAY = 2.8; // internal units (1.0 = 100 dB SPL) -> playback; 65 dB SPL speech plays near -26 dBFS at volume 0
   const MODES = ['normal', 'unaided', 'aided', 'haout'];
 
@@ -79,7 +79,7 @@
 
   // ======================================================================
   // RoomMonitor: live microphone -> listening environment score. No audio output.
-  // events: state {state:'idle'|'live'|'blocked'|'muted'}, update {result}, sharp {level}, clap {ok, rt|why}
+  // events: state {state:'idle'|'live'|'blocked'|'muted'}, update {result}, sharp {level}, clap {ok, rt|why}, listen {on}
   // ======================================================================
   class RoomMonitor extends Emitter {
     constructor(opt = {}) { super(); this.windowSec = opt.windowSec || 30; this.state = 'idle'; this.result = null; this.clapRt = null; }
@@ -90,14 +90,28 @@
       try { stream = await openMic(); } catch (e) { this._set('blocked'); return false; }
       const an = this.analyzer = new RoomAnalyzer(audio.ctx.sampleRate); an.maxBlocks = this.windowSec * 20;
       an.onSharp = level => this.emit('sharp', { level, stats: an.sharpStats() });
-      const stopTap = micTap(stream, 2048, x => { an.push(x); return null; });
+      const fs = audio.ctx.sampleRate;
+      const stopTap = micTap(stream, 2048, x => {
+        an.push(x);
+        const L = this._listen; if (!L) return null;
+        if (!L.ha) { L.ha = makeHearingAid(fs, L.hl, { rule: L.rule }); L.hs = makeHearingLoss(fs, L.hl); }
+        return L.hs.process(L.ha.process(x)); // perceived through the hearing aid
+      }, audio.master);
       let wake = null; try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
       const iv = setInterval(() => this._tick(), 1000);
       this._stop = () => { stopTap(); clearInterval(iv); try { wake && wake.release(); } catch (e) {} };
       this.result = null; this.clapRt = null; this._set('live');
       return true;
     }
-    stop() { if (!this._stop) return; this._stop(); this._stop = null; this._set('idle'); }
+    stop() { if (!this._stop) return; this._stop(); this._stop = null; this._listen = null; this.emit('listen', { on: false }); this._set('idle'); }
+    // play the room live as a hearing aid user perceives it (headphones!). Playback goes through the capped output.
+    setListen(on, opt = {}) {
+      this._listen = on && this._stop ? { hl: (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice(), rule: opt.rule || store.get('rule', 'dsl') } : null;
+      if (this._listen && audio.master) audio.master.gain.setTargetAtTime(PLAY * 10 ** ((opt.volumeDb || 0) / 20), audio.ctx.currentTime, 0.03);
+      this.emit('listen', { on: !!this._listen });
+      return !!this._listen;
+    }
+    get listening() { return !!this._listen; }
     // measure echo from one hand clap; resolves {ok, rt} or {ok:false, why:'clapQuiet'|'clapNoDecay'|'clapNone'}
     clap(timeoutMs = 9000) {
       if (!this._stop) return Promise.resolve({ ok: false, why: 'notRunning' });
