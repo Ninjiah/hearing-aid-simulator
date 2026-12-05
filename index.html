@@ -14,7 +14,7 @@
 <title>Ljudmiljö och hörapparat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=51b14c34">
+<link rel="stylesheet" href="ui/app.css?v=16ff0414">
 </head>
 <body>
 <nav class="tabbar" aria-label="Sections"><div class="wrap">
@@ -45,16 +45,46 @@
     <button id="eListen" class="roomlisten" disabled aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg><span data-t="listenLbl"></span></button>
   </div>
 </main>
-<details class="about" id="t-env-about"><summary data-t="aboutSum"></summary><p data-t="aboutTxt"></p></details>
+<details class="about" id="t-env-about"><summary data-t="aboutSum"></summary><p data-t="aboutTxt"></p><p><a href="#calibrate" data-t="calLink"></a></p></details>
 
 <div id="intro" class="intro hide" role="dialog" aria-modal="true" aria-labelledby="i1h">
   <div class="icards" id="icards">
     <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="22" y="78" width="76" height="8" rx="4"/><rect x="44" y="30" width="32" height="50" rx="6"/><circle cx="60" cy="72" r="2.5" fill="currentColor"/><path d="M84 40a14 14 0 0 1 0 20M92 34a22 22 0 0 1 0 32"/></svg><h2 id="i1h" data-t="intro1H"></h2><p data-t="intro1P"></p></section>
     <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="38"/><path d="M60 36v24l16 10"/></svg><h2 data-t="intro2H"></h2><p data-t="intro2P"></p></section>
-    <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="30" cy="60" r="14" fill="#6ea2ff" stroke="none"/><circle cx="60" cy="60" r="14" fill="#ffd27a" stroke="none"/><circle cx="90" cy="60" r="14" fill="#ff9aa8" stroke="none"/></svg><h2 data-t="intro3H"></h2><p data-t="intro3P"></p></section>
+    <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="30" cy="60" r="14" fill="#6ea2ff" stroke="none"/><circle cx="60" cy="60" r="14" fill="#ffd27a" stroke="none"/><circle cx="90" cy="60" r="14" fill="#ff9aa8" stroke="none"/></svg><h2 data-t="intro3H"></h2><p data-t="intro3P"></p><a href="#calibrate" class="ical" id="iCal" data-t="calLink"></a></section>
   </div>
   <div class="idots" id="idots"><i></i><i></i><i></i></div>
   <div class="ibtns"><button id="iSkip" class="ilink" data-t="introSkip"></button><button id="iNext" class="inext" data-t="introNext"></button></div>
+</div>
+
+<!-- ================= CALIBRATION PAGE ================= -->
+<div id="t-cal" class="hide">
+<header class="band top"><div class="wrap">
+<h1 data-t="calH1"></h1>
+<p class="lede" data-t="calLede"></p>
+<p class="calstatus" id="cStatus"></p>
+</div></header>
+<main class="band"><div class="wrap calwrap">
+  <section class="card">
+    <h2 data-t="calAppH"></h2>
+    <p data-t="calAppP"></p>
+    <p><a class="calapp" href="https://apps.apple.com/app/id1096545820" target="_blank" rel="noopener" data-t="calAppLink"></a></p>
+    <p class="small" data-t="calAppNote"></p>
+  </section>
+  <section class="card">
+    <h2 data-t="calStepsH"></h2>
+    <ol class="calsteps"><li data-t="cs1"></li><li data-t="cs2"></li><li data-t="cs3"></li><li data-t="cs4"></li><li data-t="cs5"></li></ol>
+    <p class="small" data-t="cs6"></p>
+  </section>
+  <section class="card calmeter" aria-live="polite">
+    <div class="calnum"><span id="cLevel">–</span><small>dB(A)</small></div>
+    <div class="caladj"><button id="cMinus" data-ta="calMinus">−</button><button id="cStart" class="go" data-t="calStart"></button><button id="cPlus" data-ta="calPlus">+</button></div>
+    <div class="calref"><label for="cRef" data-t="calRefLbl"></label><input type="number" id="cRef" inputmode="decimal" placeholder="dB(A)"><button id="cMatch" data-t="calMatch"></button></div>
+    <p class="small" id="cInfo"></p>
+    <div class="caladj"><button id="cSave" class="go" data-t="calSave"></button><button id="cReset" data-t="calReset"></button></div>
+  </section>
+  <p><a href="#" class="calback" data-t="calBack"></a></p>
+</div></main>
 </div>
 
 <!-- ================= SIMULATOR TAB ================= -->
@@ -139,6 +169,7 @@
         <div class="row"><button id="checkBtn" class="go" data-t="checkBtn"></button></div>
         <label class="small" for="calRead" data-t="calLabel"></label>
         <div class="row"><input type="number" id="calRead" placeholder="dB(A)" style="width:110px" data-ta="calAria"><button id="calBtn" data-t="calBtn"></button><span class="small" id="calInfo"></span></div>
+        <a class="small" href="#calibrate" data-t="calGuide"></a>
       </div>
     </div>
     <div>
@@ -170,10 +201,10 @@
 
 <!-- engine (no UI) -->
 <script src="engine/dsp.js?v=6c0de986"></script>
-<script src="engine/engine.js?v=c3a0cc6a"></script>
+<script src="engine/engine.js?v=5b35bfe3"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=59694d6a"></script>
+<script src="ui/i18n.js?v=ada45e7c"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=530b4343"></script>
+<script src="ui/app.js?v=c36c33b4"></script>
 </body>
 </html>

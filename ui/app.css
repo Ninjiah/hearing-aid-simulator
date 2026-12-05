@@ -148,3 +148,18 @@ body.envmode .lang{margin-left:6px}
 .lmode button{border:0;background:transparent;color:#fff;font-size:15px;min-height:36px;padding:0 14px;border-radius:99px;font-weight:600;white-space:nowrap}
 .lmode button[aria-pressed=true]{background:#fff;color:#121821}
 @media (max-height:620px){.lmode{margin-top:6px}.lmode button{min-height:30px;font-size:14px}}
+
+/* calibration page */
+.calstatus{display:inline-block;margin:6px 0 0;padding:6px 12px;border-radius:10px;background:var(--card,rgba(0,0,0,.05));font-weight:600}
+.calstatus.ok{background:#dff3e4;color:#14532d}.calstatus.no{background:#fff1d6;color:#6b4300}
+.calwrap{display:grid;gap:16px;max-width:640px}
+.calwrap h2{margin:0 0 8px;font-size:20px}
+.calsteps{padding-left:22px;margin:0}.calsteps li{margin:0 0 8px;line-height:1.45}
+.calapp{display:inline-block;font-weight:700;padding:10px 16px;border-radius:12px;background:var(--blue,#1f56c4);color:#fff;text-decoration:none}
+.calmeter{text-align:center}
+.calnum{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.calnum small{font-size:20px;font-weight:600;margin-left:6px;opacity:.7}
+.caladj{display:flex;gap:10px;justify-content:center;margin:14px 0 0}
+.caladj #cMinus,.caladj #cPlus{min-width:64px;min-height:56px;font-size:28px;font-weight:700}
+.caladj .go{min-height:56px;padding:0 22px}
+.calref{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:14px 0 0}.calref input{width:100px}
+.ical{display:inline-block;margin-top:10px;color:inherit;font-weight:600}

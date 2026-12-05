@@ -3,7 +3,7 @@
    See docs/ENGINE.md for the API. Requires dsp.js to be loaded first. */
 (function (root) {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const PLAY = 2.8; // internal units (1.0 = 100 dB SPL) -> playback; 65 dB SPL speech plays near -26 dBFS at volume 0
   const MODES = ['normal', 'unaided', 'aided', 'haout'];
 
@@ -99,7 +99,13 @@
   }
   const calibration = {
     get: () => audio.cal,
+    DEFAULT: 115,
     set(db) { audio.cal = db; store.set('cal', db); },
+    // offset vs the uncalibrated default, and when the user last saved a calibration (ms) or null
+    get offset() { return audio.cal - 115; },
+    get savedAt() { return store.get('calDate', null); },
+    markSaved() { store.set('calDate', Date.now()); },
+    reset() { calibration.set(115); try { localStorage.removeItem('hs_calDate'); } catch (e) {} },
     // set the offset so that the analyzer's last 3 s match a sound level meter reading (dB(A))
     matchReading(analyzer, readingDbA) {
       const B = analyzer.blocks.slice(-30); if (B.length < 10) return null;
@@ -127,6 +133,28 @@
     const g = 10 ** ((target - 100 - lev) / 20); for (let i = 0; i < x.length; i++) x[i] *= g;
   }
   const sharpStatus = sh => !sh || sh.total === 0 ? 'none' : sh.last60 >= 3 ? 'recurring' : sh.last60 >= 1 ? 'sometimes' : 'once';
+
+  // ======================================================================
+  // LevelMeter: live A-weighted level for calibration. events: level {la (dB(A), last `avgSec`), cal}, state
+  // ======================================================================
+  class LevelMeter extends Emitter {
+    constructor(opt = {}) { super(); this.avgSec = opt.avgSec || 1; }
+    get running() { return !!this._stop; }
+    async start() {
+      if (this._stop) return true;
+      let stream; try { stream = await openMic(); } catch (e) { this.emit('state', { state: 'blocked' }); return false; }
+      const an = this.analyzer = new RoomAnalyzer(audio.ctx.sampleRate); an.maxBlocks = 100;
+      const stopTap = micTap(stream, 2048, x => { an.push(x); return null; });
+      const iv = setInterval(() => { const la = this.level(); if (la != null) this.emit('level', { la, cal: audio.cal }); }, 250);
+      this._stop = () => { stopTap(); clearInterval(iv); };
+      this.emit('state', { state: 'live' }); return true;
+    }
+    level(sec = this.avgSec) {
+      const B = this.analyzer ? this.analyzer.blocks.slice(-Math.round(sec * 10)) : []; if (!B.length) return null;
+      return 10 * Math.log10(B.reduce((s, b) => s + 10 ** (b.la / 10), 0) / B.length);
+    }
+    stop() { if (!this._stop) return; this._stop(); this._stop = null; this.emit('state', { state: 'idle' }); }
+  }
 
   // ======================================================================
   // RoomMonitor: live microphone -> listening environment score. No audio output.
@@ -396,6 +424,6 @@
     get: name => audiograms.list().find(a => a.name === name) || null
   };
 
-  root.HearingEngine = { audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, Simulator, calibration, resume, sharpStatus, store,
+  root.HearingEngine = { audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, LevelMeter, Simulator, calibration, resume, sharpStatus, store,
     dsp: { AUD_F, tnAt, hlAt, makeBands, prescribe, wdrcGain, scoreRoom, RoomAnalyzer, makeHearingAid, makeHearingLoss } };
 })(typeof window !== 'undefined' ? window : globalThis);

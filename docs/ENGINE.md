@@ -89,3 +89,11 @@ Events: `status {key, vars}` (keys listed in engine.js, text in i18n.js), `playi
 1. Copy `room/index.html` (or start empty) and load the two engine scripts.
 2. Listen to events and draw what you want. Use `Lang()` from `ui/i18n.js` for text, or your own.
 3. Add new text keys to `ui/i18n.js` in both `sv` and `en`.
+
+## LevelMeter (calibration)
+```js
+const m = new HearingEngine.LevelMeter({ avgSec: 2 });
+await m.start(); m.on('level', e => e.la);   // live dB(A), averaged over avgSec
+m.level(3); m.stop();
+HearingEngine.calibration.set(db) / .offset / .savedAt / .markSaved() / .reset()   // default 115 = uncalibrated
+```

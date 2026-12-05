@@ -130,7 +130,7 @@ $('checkBtn').onclick = async () => {
 };
 const calText = k => $('calInfo').textContent = t(k || 'calOff', { v: num(E.calibration.get(), 1) });
 L.onChange(() => calText());
-$('calBtn').onclick = () => { const v = +$('calRead').value; if (!sim.live || !v) { $('calInfo').textContent = t('calNeed'); return; } if (E.calibration.matchReading(sim.live.an, v) != null) calText('calSaved'); };
+$('calBtn').onclick = () => { const v = +$('calRead').value; if (!sim.live || !v) { $('calInfo').textContent = t('calNeed'); return; } if (E.calibration.matchReading(sim.live.an, v) != null) { E.calibration.markSaved(); calText('calSaved'); } };
 
 // ----- score panel -----
 let lastScore = null;
@@ -257,8 +257,45 @@ $('helpBtn').onclick = openIntro;
 $('intro').addEventListener('keydown', e => { if (e.key === 'Escape') closeIntro(); if (e.key === 'ArrowRight') $('iNext').click(); if (e.key === 'ArrowLeft') cards.scrollTo({ left: Math.max(0, cardIdx() - 1) * cards.clientWidth, behavior: 'smooth' }); });
 L.onChange(introUi);
 
+// ================= CALIBRATION PAGE =================
+const meter = new E.LevelMeter({ avgSec: 2 });
+let calOrig = null, calMsg = null;
+function calRender() {
+  const at = E.calibration.savedAt, off = E.calibration.offset, sgn = v => (v > 0 ? '+' : '') + num(v, 1);
+  const st = $('cStatus'); st.className = 'calstatus ' + (at ? 'ok' : 'no');
+  st.textContent = at ? t('calYes', { d: new Date(at).toLocaleDateString(L.code === 'sv' ? 'sv-SE' : 'en-GB'), v: sgn(off) }) : t('calNo');
+  $('cStart').textContent = t(meter.running ? 'calStop' : 'calStart');
+  const la = meter.running ? meter.level() : null;
+  $('cLevel').textContent = la == null ? '–' : num(la, 1);
+  $('cInfo').textContent = calMsg ? t(calMsg) : meter.running && la != null && la < 50 ? t('calQuiet') : t('calOffsetNow', { v: sgn(off) });
+}
+function calNudge(d) { if (!meter.running) { calMsg = 'calNeedRun'; return calRender(); } calMsg = null; E.calibration.set(Math.round((E.calibration.get() + d) * 10) / 10); meter.analyzer.blocks.length = 0; calRender(); }
+$('cMinus').onclick = () => calNudge(-0.5); $('cPlus').onclick = () => calNudge(0.5);
+$('cStart').onclick = async () => { calMsg = null; if (meter.running) meter.stop(); else if (!(await meter.start())) calMsg = 'calBlocked'; calRender(); };
+$('cMatch').onclick = () => {
+  const v = +String($('cRef').value).replace(',', '.'), la = meter.running ? meter.level(3) : null;
+  if (!v || la == null) { calMsg = 'calNeedRun'; return calRender(); }
+  calNudge(v - la);
+};
+$('cSave').onclick = () => { E.calibration.markSaved(); calOrig = E.calibration.get(); calMsg = 'calSavedMsg'; calRender(); calText(); };
+$('cReset').onclick = () => { E.calibration.reset(); calOrig = E.calibration.get(); if (meter.analyzer) meter.analyzer.blocks.length = 0; calMsg = 'calResetMsg'; calRender(); calText(); };
+meter.on('level', calRender); L.onChange(calRender);
+$('iCal').onclick = () => { afterIntro = null; closeIntro(); };
+
 // ================= TABS =================
 function showTab() {
+  const calPage = location.hash === '#calibrate';
+  $('t-cal').classList.toggle('hide', !calPage);
+  if (calPage) {
+    if (calOrig == null) calOrig = E.calibration.get(); calMsg = null;
+    document.body.classList.remove('envmode'); setBg(null); room.stop(); sim.stop(); sim.stopLive();
+    $('t-env').classList.add('hide'); $('t-env-about').classList.add('hide'); $('t-sim').classList.add('hide');
+    $('tab-env').removeAttribute('aria-current'); $('tab-sim').removeAttribute('aria-current');
+    calRender(); window.scrollTo(0, 0); return;
+  }
+  if (meter.running) meter.stop();
+  if (calOrig != null && E.calibration.get() !== calOrig) { E.calibration.set(calOrig); calText(); } // left without saving: undo nudges
+  calOrig = null;
   const env = location.hash !== '#simulate';
   document.body.classList.toggle('envmode', env); if (!env) setBg(null); else renderRoom();
   $('t-env').classList.toggle('hide', !env); $('t-env-about').classList.toggle('hide', !env); $('t-sim').classList.toggle('hide', env);
