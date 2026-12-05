@@ -1,16 +1,29 @@
 # Hearing aid listening simulator
 
-A browser app that helps people with normal hearing understand listening with a hearing aid, and rate how good a room is for speech.
+A browser app that helps people with normal hearing understand listening with a hearing aid, and rate how good a room is for speech. Swedish by default, English toggle.
 
-- **Environment score** (opening tab): live microphone, no settings. Scores background noise, speech-to-noise ratio and echo against targets for hearing aid users, with tips.
-- **Simulate hearing**: draw an audiogram and compare normal hearing, the loss unaided, the hearing aid output and the aided perception, using example scenes, your own file or the live mic.
+Live: https://ninjiah.github.io/hearing-aid-simulator/
 
-All audio is processed on the device (Web Audio). Nothing is recorded or uploaded.
+- **Ljudmiljö / Room score** (opening tab): live microphone, no settings. Scores background noise, speech above noise, echo and sharp sounds against targets for hearing aid users, with one tip at a time.
+- **Simulera hörsel / Simulate hearing**: draw an audiogram and compare normal hearing, the loss unaided, the hearing aid output and the aided perception.
+- **room/**: a second, minimal full-screen interface on the same engine (colour = result).
 
-## Build
+All audio is processed on the device. Nothing is recorded or uploaded.
 
-`index.html` is generated: `python3 build.py` inlines `src/dsp.js` and the example scenes (`scenes/*.mp3`) into `src/template.html`.
-`gen_scenes.py` regenerates the scenes with Piper TTS (Swedish NST voice, CC0; LibriTTS voices, CC BY 4.0).
+## Structure: engine (backend) and interfaces (frontend)
+
+```
+engine/dsp.js      signal processing: filterbank, prescription, compression, hearing loss sim, room analysis, score
+engine/engine.js   browser layer (window.HearingEngine): audio, microphone, RoomMonitor, Simulator, events
+ui/i18n.js         Swedish/English text and Lang() helper, shared by interfaces
+ui/scenes.js       example scene list
+ui/app.css, ui/app.js, index.html   main interface (both tabs)
+room/index.html    minimal second interface
+scenes/*.mp3       example audio
+docs/ENGINE.md     engine API for building new interfaces
+```
+
+No build step for the website. `python3 build.py` makes `dist/standalone.html`, a single self-contained file for offline use and the Claude preview. `gen_scenes.py` regenerates the example scenes with Piper TTS (Swedish NST voice, CC0; LibriTTS voices, CC BY 4.0). `node test/t1.js` and `node test/t2.js` check the DSP.
 
 ## Limits
 

@@ -1,0 +1,194 @@
+/* Main interface: "Ljudmiljö" room screen + "Simulera hörsel" simulator.
+   Only presentation lives here; all audio work is in engine/engine.js (HearingEngine). */
+{
+const $ = id => document.getElementById(id);
+const E = HearingEngine, { AUD_F, tnAt, hlAt } = E.dsp;
+const L = Lang(), t = L.t, num = L.num;
+const sim = new E.Simulator(), room = new E.RoomMonitor();
+
+document.querySelectorAll('.lang button').forEach(b => b.onclick = () => L.set(b.dataset.lang));
+L.onChange(() => { document.title = t('title'); document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === L.code)); });
+
+const PRESETS = [[40, 45, 50, 55, 60, 65, 70, 70], [15, 20, 25, 35, 40, 45, 50, 55], [45, 50, 60, 70, 75, 80, 85, 85], [70, 75, 80, 80, 85, 85, 90, 90], [10, 10, 15, 40, 60, 70, 75, 75], [20, 35, 50, 55, 50, 40, 30, 25], [5, 5, 5, 5, 5, 5, 5, 5]];
+
+// ================= SIMULATOR TAB =================
+// ----- audiogram editor -----
+const ag = $('ag'), YMIN = -10, YMAX = 120;
+let geo = null, drag = -1, viz = null;
+const lx = f => { const a = Math.log(200), b = Math.log(10000); return geo.l + (Math.log(f) - a) / (b - a) * (geo.w - geo.l - geo.r); };
+const ly = d => geo.t + (d - YMIN) / (YMAX - YMIN) * (geo.h - geo.t - geo.b);
+function drawAg() {
+  const W = ag.clientWidth, H = ag.clientHeight; if (!W) return;
+  const narrow = W < 520, hl = sim.hl;
+  geo = { w: W, h: H, l: narrow ? 34 : 46, r: 12, t: 26, b: 12 };
+  let s = '';
+  for (let d = 0; d <= 120; d += narrow ? 20 : 10) s += `<line x1="${geo.l}" x2="${W - geo.r}" y1="${ly(d)}" y2="${ly(d)}" stroke="var(--line)"/><text x="${geo.l - 6}" y="${ly(d) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${d}</text>`;
+  for (const [f, tx] of [[250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k']]) s += `<line x1="${lx(f)}" x2="${lx(f)}" y1="${geo.t}" y2="${H - geo.b}" stroke="var(--line)"/><text x="${lx(f)}" y="16" text-anchor="middle" font-size="12" fill="var(--mute)">${tx}${f === 250 && !narrow ? ' Hz' : ''}</text>`;
+  s += `<rect x="${geo.l}" y="${ly(-10)}" width="${W - geo.l - geo.r}" height="${ly(20) - ly(-10)}" fill="var(--mute)" opacity=".12"/>`;
+  s += `<text x="${W - geo.r - 6}" y="${ly(18)}" text-anchor="end" font-size="12" fill="var(--mute)">${t('agNormal')}</text>`;
+  if (!narrow) s += `<text x="${geo.l + 6}" y="${H - geo.b - 8}" font-size="12" fill="var(--mute)">${t('agAxis')}</text>`;
+  s += `<g id="vz"></g><polyline points="${AUD_F.map((f, i) => `${lx(f)},${ly(hl[i])}`).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
+  AUD_F.forEach((f, i) => s += `<circle data-i="${i}" cx="${lx(f)}" cy="${ly(hl[i])}" r="${narrow ? 10 : 9}" fill="var(--bg)" stroke="var(--red)" stroke-width="3" style="cursor:ns-resize" tabindex="0" role="slider" aria-label="${f} Hz" aria-valuenow="${hl[i]}" aria-valuemin="-10" aria-valuemax="120"/>`);
+  ag.innerHTML = s;
+}
+const agRO = new ResizeObserver(drawAg); agRO.observe(ag);
+function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); drawAg(); }
+ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; drag = +c.dataset.i; ag.setPointerCapture(e.pointerId); e.preventDefault(); });
+ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); setHl(drag, YMIN + (e.clientY - r.top - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
+ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
+ag.addEventListener('keydown', e => { const c = e.target.closest('circle'); if (!c) return; const i = +c.dataset.i; if (e.key === 'ArrowDown') { setHl(i, sim.hl[i] + 5); e.preventDefault(); } if (e.key === 'ArrowUp') { setHl(i, sim.hl[i] - 5); e.preventDefault(); } ag.querySelector(`circle[data-i="${i}"]`).focus(); });
+const fillPresets = () => $('preset').innerHTML = `<option value="">${t('presetPick')}</option>` + PRESETS.map((p, i) => `<option value="${i}">${t('pr' + i)}</option>`).join('');
+L.onChange(fillPresets); L.onChange(drawAg);
+$('preset').onchange = e => { if (e.target.value === '') return; sim.setAudiogram(PRESETS[+e.target.value]); drawAg(); };
+$('rule').value = sim.rule; $('rule').onchange = e => sim.setRule(e.target.value);
+
+function drawViz(cur) {
+  const g = ag.querySelector('#vz'); if (!g || !geo) return;
+  if (!cur) { g.innerHTML = ''; return; }
+  let pts = [], dots = '';
+  cur.layout.bands.forEach((b, j) => {
+    if (b.fc < 200 || b.fc > 9000) return;
+    const f = Math.min(b.fc, 8000), hlv = cur.levels[j] - tnAt(f) - 10 * Math.log10(Math.max(1, (b.hi - b.lo) / (24.7 * (4.37 * f / 1000 + 1))));
+    const d = Math.max(YMIN, Math.min(YMAX, hlv)), heard = d >= hlAt(sim.hl, f);
+    pts.push(`${lx(f)},${ly(d)}`); dots += `<circle cx="${lx(f)}" cy="${ly(d)}" r="5" fill="var(--blue)" opacity="${heard ? 1 : .3}"/>`;
+  });
+  g.innerHTML = `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2" opacity=".8"/>` + dots;
+}
+function loopViz() {
+  cancelAnimationFrame(viz);
+  const tick = () => { const cur = sim.currentLevels(); drawViz(cur); if (cur) viz = requestAnimationFrame(tick); };
+  tick();
+}
+
+// ----- status line (engine sends keys; text is chosen here) -----
+const srcLabel = s => !s ? '' : s.kind === 'scene' ? (SCENES[s.id].name[L.code] || SCENES[s.id].name.en) : s.kind === 'file' ? s.name + (s.truncated ? t('first60') : '') : '';
+let lastStatus = null;
+function showStatus(st) { lastStatus = st; if (!st) return; const v = Object.assign({}, st.vars); if (v.source) v.l = srcLabel(v.source); $('status').textContent = t(st.key, v); }
+sim.on('status', showStatus); L.onChange(() => showStatus(lastStatus));
+
+// ----- listen panel -----
+let srcTab = 'scene';
+const setPlayLabel = () => $('play').textContent = t(sim.playing ? 'stop' : 'play');
+sim.on('playing', e => { setPlayLabel(); if (e.playing) loopViz(); }); L.onChange(setPlayLabel);
+$('play').onclick = () => { if (sim.playing) sim.stop(); else if (sim.clip) sim.play(); else showStatus({ key: 'stChoose' }); };
+$('vol').oninput = () => sim.setVolume(+$('vol').value);
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { sim.setMode(b.dataset.mode); document.querySelectorAll('.modes button').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  srcTab = b.dataset.src;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  for (const k of ['scene', 'file', 'live']) $('p-' + k).classList.toggle('hide', k !== srcTab);
+  $('check').classList.toggle('hide', srcTab !== 'live'); $('play').classList.toggle('hide', srcTab === 'live');
+  if (srcTab === 'live') sim.stop(); else sim.stopLive();
+});
+let selScene = null;
+function fillScenes() {
+  $('p-scene').innerHTML = SCENES.map((s, i) => `<button data-i="${i}" class="${selScene === i ? 'on' : ''}"><b>${s.name[L.code] || s.name.en}</b><br><span class="small">${s.desc[L.code] || s.desc.en}</span></button>`).join('');
+  $('p-scene').querySelectorAll('button').forEach(b => b.onclick = async () => {
+    selScene = +b.dataset.i; $('p-scene').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    await E.resume(); await sim.loadScene(SCENES[selScene], selScene); sim.play();
+  });
+}
+L.onChange(fillScenes);
+$('file').onchange = e => { const f = e.target.files[0]; if (f) { selScene = null; sim.loadFile(f, +$('flevel').value); } };
+$('flevel').onchange = () => { const f = $('file').files[0]; if (f) sim.loadFile(f, +$('flevel').value); };
+const setLiveLabel = () => { $('liveBtn').textContent = t(sim.live ? 'micStop' : 'micStart'); $('liveBtn').classList.toggle('go', !sim.live); };
+sim.on('live', e => { setLiveLabel(); if (e.on) { sim.setMonitor($('monitor').checked); loopViz(); } else drawViz(null); }); L.onChange(setLiveLabel);
+$('liveBtn').onclick = () => sim.live ? sim.stopLive() : sim.startLive();
+$('monitor').onchange = () => { sim.setMonitor($('monitor').checked); if ($('monitor').checked) showStatus({ key: 'stMonitor' }); };
+$('checkBtn').onclick = async () => {
+  const steps = [...document.querySelectorAll('.step')], order = ['quiet', 'talk', 'clap'];
+  steps.forEach(x => x.classList.remove('done', 'now')); $('checkBtn').disabled = true;
+  await sim.roomCheck(s => steps.forEach(x => { const i = order.indexOf(x.dataset.s), k = order.indexOf(s); x.classList.toggle('now', i === k); x.classList.toggle('done', s === 'done' || i < k); }));
+  $('checkBtn').disabled = false;
+};
+const calText = k => $('calInfo').textContent = t(k || 'calOff', { v: num(E.calibration.get(), 1) });
+L.onChange(() => calText());
+$('calBtn').onclick = () => { const v = +$('calRead').value; if (!sim.live || !v) { $('calInfo').textContent = t('calNeed'); return; } if (E.calibration.matchReading(sim.live.an, v) != null) calText('calSaved'); };
+
+// ----- score panel -----
+let lastScore = null;
+function scoreFrom(src) {
+  if (src.kind === 'live') return t('fromLive');
+  if (src.kind === 'check') return t('fromCheck') + (src.clap && !src.clap.ok ? t('clapPrefix') + t(src.clap.why) : '');
+  return srcLabel(src) + t(src.guided ? 'fromSceneQ' : 'fromBlind');
+}
+function showScore(ev) {
+  lastScore = ev; const s = ev.summary;
+  $('scfrom').textContent = t('scFrom', { x: scoreFrom(ev.source) });
+  const r = E.dsp.scoreRoom(s);
+  if (!r) { $('sTotal').textContent = '–'; $('sGrade').textContent = t('needMore'); return; }
+  $('sTotal').textContent = r.total; $('sTotal').style.color = r.total >= 80 ? 'var(--blue)' : r.total >= 60 ? 'var(--amber)' : 'var(--red)'; $('sGrade').textContent = t('g_' + r.grade);
+  const part = k => (r.parts.find(p => p.key === k) || { v: 0 }).v;
+  const setM = (id, txt, pct) => { $('m' + id).textContent = txt; $('b' + id).style.width = Math.max(2, pct) + '%'; };
+  setM('Noise', `${Math.round(s.noiseA)} dB(A)`, part('noise'));
+  setM('Snr', s.snr == null ? t('noSpeech') : `${s.snr > 0 ? '+' : ''}${Math.round(s.snr)} dB`, s.snr == null ? 0 : part('snr'));
+  setM('Rt', s.rt == null ? t('notMeas') : `${num(s.rt, 1)} s${s.rtSource === 'blind' ? t('guess') : ''}`, s.rt == null ? 0 : part('rt'));
+  setM('Sii', s.sii == null ? '–' : `${Math.round(s.sii * 100)}%`, s.sii == null ? 0 : s.sii * 100);
+  $('mSiiUn').textContent = s.siiUn == null ? t('siiNote') : t('siiUn', { v: Math.round(s.siiUn * 100) });
+  $('tips').innerHTML = r.tips.map(k => `<li>${t('t_' + k)}</li>`).join('');
+}
+sim.on('score', showScore); L.onChange(() => lastScore && showScore(lastScore));
+let lastFit = null;
+function fitTable(rows) {
+  lastFit = rows;
+  $('fitTab').innerHTML = `<thead><tr><th>${t('thBand')}</th><th>${t('thLoss')}</th><th>${t('thSoft')}</th><th>${t('thAvg')}</th><th>${t('thLoud')}</th><th>${t('thCr')}</th><th>${t('thMpo')}</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${r.fc >= 1000 ? num(r.fc / 1000, 1) + ' kHz' : Math.round(r.fc) + ' Hz'}</td><td>${r.loss}</td><td>${r.soft}</td><td>${r.avg}</td><td>${r.loud}</td><td>${num(r.cr, 1)}:1</td><td>${r.mpo}</td></tr>`).join('') + '</tbody>';
+}
+sim.on('fitting', e => fitTable(e.rows)); L.onChange(() => fitTable(lastFit || sim.fitting()));
+
+// ================= ROOM TAB =================
+const ARC = 540.35;
+let clapMsg = null;
+function setFact(id, v, val, forced) {
+  const el = $(id), st = forced || (v == null ? 'stNone' : v >= 80 ? 'stGood' : v >= 50 ? 'stOk' : 'stBad');
+  el.querySelector('.dot').style.background = v == null ? 'var(--line)' : v >= 80 ? 'var(--blue)' : v >= 50 ? 'var(--amber)' : 'var(--red)';
+  el.querySelector('.st').textContent = t(st); el.querySelector('.vl').textContent = val;
+}
+const SHARP_ST = { none: 'stNoneSharp', once: 'stOnce', sometimes: 'stSometimes', recurring: 'stRecurring' };
+function renderRoom() {
+  const on = room.running, r = room.result;
+  $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('go', !on);
+  $('rPulse').classList.toggle('on', on); $('rFacts').classList.toggle('hide', !on && !r); $('eClap').disabled = !on;
+  const head = $('rHead'), sub = $('rSub'), arc = $('rArc');
+  const blank = () => { $('rNum').textContent = '–'; arc.style.strokeDashoffset = ARC; $('rTodo').classList.add('hide'); };
+  if (room.state === 'blocked' || room.state === 'muted') {
+    const b = room.state === 'blocked'; head.textContent = t(b ? 'micBlocked' : 'muted'); sub.textContent = t(b ? 'micBlockedSub' : 'mutedSub'); return blank();
+  }
+  if (!r) {
+    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = t(on ? 'listeningSub' : 'idleSub'); blank();
+    ['fNoise', 'fSnr', 'fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
+  }
+  const col = r.score >= 80 ? 'var(--blue)' : r.score >= 60 ? 'var(--amber)' : 'var(--red)';
+  $('rNum').textContent = r.score; $('rNum').style.color = col; arc.style.stroke = col; arc.style.strokeDashoffset = ARC * (1 - r.score / 100);
+  head.textContent = t({ good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', sharp: 'hSharp', wait: 'hWait' }[r.headline]);
+  sub.textContent = clapMsg ? t(clapMsg) : r.headline === 'wait' ? t('sWait') : t({ good: 'sGood', ok: 'sOk', hard: 'sHard', vhard: 'sVhard' }[r.grade]);
+  $('rTodo').innerHTML = (r.headline === 'good' ? ['allGood'] : r.tips.slice(0, 1)).map(k => `<li>${t('s_' + k)}</li>`).join(''); $('rTodo').classList.remove('hide');
+  const v = r.values, p = r.parts, sh = r.sharp;
+  setFact('fNoise', p.noise, `${Math.round(v.noiseA)} dB(A)`);
+  setFact('fSnr', v.snr == null ? null : p.snr, v.snr == null ? '' : `${v.snr > 0 ? '+' : ''}${Math.round(v.snr)} dB`, v.snr == null ? 'stWait' : null);
+  setFact('fSharp', sh.status === 'recurring' ? 20 : sh.status === 'sometimes' ? 60 : 100, sh.total ? t('countN', { n: sh.total }) : '', SHARP_ST[sh.status]);
+  setFact('fRt', v.rt == null ? null : p.rt, v.rt == null ? '' : `${num(v.rt, 1)} s${v.rtSource === 'blind' ? '?' : ''}`);
+}
+room.on('state', renderRoom); room.on('update', () => { if (clapMsg !== 'clapNow') renderRoom(); }); L.onChange(renderRoom);
+room.on('sharp', () => { const el = $('fSharp'); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700); });
+$('eStart').onclick = () => room.running ? room.stop() : room.start();
+$('eClap').onclick = async () => {
+  $('eClap').disabled = true; clapMsg = 'clapNow'; $('rSub').textContent = t('clapNow');
+  const r = await room.clap();
+  clapMsg = r.ok ? 'clapOk' : r.why === 'notRunning' ? null : r.why; renderRoom();
+  setTimeout(() => { clapMsg = null; renderRoom(); }, 5000);
+};
+
+// ================= TABS =================
+function showTab() {
+  const env = location.hash !== '#simulate';
+  $('t-env').classList.toggle('hide', !env); $('t-env-about').classList.toggle('hide', !env); $('t-sim').classList.toggle('hide', env);
+  $('tab-env').toggleAttribute('aria-current', env); $('tab-sim').toggleAttribute('aria-current', !env);
+  if (env) { $('tab-env').setAttribute('aria-current', 'page'); sim.stop(); sim.stopLive(); }
+  else { $('tab-sim').setAttribute('aria-current', 'page'); room.stop(); drawAg(); }
+}
+window.addEventListener('hashchange', showTab);
+fitTable(sim.fitting());
+L.apply();
+showTab();
+}

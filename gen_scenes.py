@@ -3,7 +3,7 @@ rng=np.random.default_rng(7)
 FS=32000; T=13.0; N=int(FS*T)
 SV='/tmp/dl/voice-sv-se-nst-medium/sv-se-nst-medium.onnx'
 EN='/tmp/dl/voice-en-us-libritts-high/en-us-libritts-high.onnx'
-OUT='/home/claude/hs/build'; TMP='/tmp/gen'
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'scenes'); TMP='/tmp/gen'
 def tts(model,text,spk=0,ls=1.0,name='x'):
     f=f'{TMP}/{name}.wav'
     subprocess.run(['/tmp/venv/bin/piper','-m',model,'-s',str(spk),'--length-scale',str(ls),'-f',f],input=text.encode(),check=True,capture_output=True)

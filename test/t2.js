@@ -1,4 +1,4 @@
-const D=require('../src/dsp.js'),fs=require('fs');
+const D=require('../engine/dsp.js'),fs=require('fs');
 const mod=[40,45,50,55,60,65,70,70];
 for (const n of ['livingroom','classroom','cafe','hall']) {
   const b=fs.readFileSync(`/tmp/gen/${n}.f32`); const x=new Float32Array(b.buffer,b.byteOffset,b.length/4).map(v=>v*8);

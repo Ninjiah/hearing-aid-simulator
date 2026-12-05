@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f141b">
+<title>Ljudmiljö</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Example of a second interface on the same engine: a full-screen "traffic light" for a wall tablet or a teacher's desk.
+   The whole screen takes the colour of the result; one word, one tip. Tap anywhere to start or stop. */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Atkinson Hyperlegible",system-ui,sans-serif;background:#2a3442;color:#fff;transition:background .8s;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));cursor:pointer;user-select:none}
+body.good{background:#1f56c4}body.ok{background:#a86a00}body.bad{background:#b3172f}
+.score{font-size:clamp(96px,30vw,220px);font-weight:700;line-height:1}
+.word{font-size:clamp(28px,7vw,56px);font-weight:700;margin:8px 0 18px;text-wrap:balance}
+.tip{font-size:clamp(18px,4vw,28px);max-width:28ch;opacity:.92;text-wrap:balance}
+.foot{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));font-size:14px;opacity:.75}
+.lang{position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;display:flex;gap:4px}
+.lang button{font:inherit;font-size:14px;min-width:44px;min-height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer}
+.lang button[aria-pressed=true]{background:#fff;color:#121821}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style>
+</head>
+<body>
+<div class="lang"><button data-lang="sv">SV</button><button data-lang="en">EN</button></div>
+<div class="score" id="n">–</div>
+<div class="word" id="w"></div>
+<div class="tip" id="tip"></div>
+<div class="foot" id="foot"></div>
+
+<script src="../engine/dsp.js"></script>
+<script src="../engine/engine.js"></script>
+<script src="../ui/i18n.js"></script>
+<script>
+{
+  const L = Lang(), t = L.t, room = new HearingEngine.RoomMonitor();
+  const $ = id => document.getElementById(id);
+  function render() {
+    const r = room.result, on = room.running;
+    document.body.className = !r ? '' : r.score >= 80 ? 'good' : r.score >= 60 ? 'ok' : 'bad';
+    document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === L.code));
+    if (room.state === 'blocked') { $('n').textContent = '–'; $('w').textContent = t('micBlocked'); $('tip').textContent = t('micBlockedSub'); $('foot').textContent = ''; return; }
+    $('foot').textContent = on ? t('stop') : '';
+    if (!r) { $('n').textContent = '–'; $('w').textContent = t(on ? 'listening' : 'idleHead'); $('tip').textContent = on ? t('listeningSub') : t('start'); return; }
+    $('n').textContent = r.score;
+    $('w').textContent = t({ good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', sharp: 'hSharp', wait: 'hWait' }[r.headline]);
+    $('tip').textContent = t('s_' + (r.headline === 'good' ? 'allGood' : r.tips[0]));
+  }
+  room.on('state', render); room.on('update', render); L.onChange(render);
+  document.querySelectorAll('.lang button').forEach(b => b.onclick = e => { e.stopPropagation(); L.set(b.dataset.lang); });
+  document.body.onclick = () => room.running ? room.stop() : room.start();
+  L.apply();
+}
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-const D=require('../src/dsp.js'),fs=require('fs');
+const D=require('../engine/dsp.js'),fs=require('fs');
 const FS=48000, rms=a=>Math.sqrt(a.reduce((s,v)=>s+v*v,0)/a.length), db=a=>20*Math.log10(rms(a))+100;
 const sine=(f,dB,n)=>Float32Array.from({length:n},(_,i)=>Math.SQRT2*10**((dB-100)/20)*Math.sin(2*Math.PI*f*i/FS));
 const flat=[0,0,0,0,0,0,0,0], mod=[40,45,50,55,60,65,70,70];

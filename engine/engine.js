@@ -1,0 +1,295 @@
+/* Hearing engine: browser audio layer on top of dsp.js.
+   No DOM, no text shown to users. Interfaces talk to it through methods and events.
+   See docs/ENGINE.md for the API. Requires dsp.js to be loaded first. */
+(function (root) {
+  'use strict';
+  const VERSION = '1.0.0';
+  const PLAY = 2.8; // internal units (1.0 = 100 dB SPL) -> playback; 65 dB SPL speech plays near -26 dBFS at volume 0
+  const MODES = ['normal', 'unaided', 'aided', 'haout'];
+
+  // ---------- tiny event emitter ----------
+  class Emitter {
+    constructor() { this._h = {}; }
+    on(ev, fn) { (this._h[ev] = this._h[ev] || []).push(fn); return () => this.off(ev, fn); }
+    off(ev, fn) { this._h[ev] = (this._h[ev] || []).filter(f => f !== fn); }
+    emit(ev, data) { (this._h[ev] || []).forEach(f => { try { f(data); } catch (e) { console.error(e); } }); }
+  }
+
+  // ---------- shared audio context, output chain, calibration ----------
+  const store = { get(k, d) { try { const v = localStorage.getItem('hs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('hs_' + k, JSON.stringify(v)); } catch (e) {} } };
+  const audio = { ctx: null, master: null, cal: store.get('cal', 115) };
+  function ensureCtx() {
+    if (audio.ctx) return audio.ctx;
+    const ctx = audio.ctx = new (root.AudioContext || root.webkitAudioContext)();
+    const lim = ctx.createDynamicsCompressor(); // safety limiter: playback level is always capped
+    lim.threshold.value = -8; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
+    audio.master = ctx.createGain(); audio.master.gain.value = PLAY; audio.master.connect(lim); lim.connect(ctx.destination);
+    return ctx;
+  }
+  async function resume() { ensureCtx(); try { await audio.ctx.resume(); } catch (e) {} return audio.ctx; }
+  async function openMic() {
+    await resume();
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  }
+  // runs fn(calibratedBlock) for every mic block; returns a stop() function
+  function micTap(stream, size, fn, toOutput) {
+    const ctx = audio.ctx, src = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(size, 1, 1);
+    let sink = toOutput;
+    if (!sink) { sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination); }
+    sp.onaudioprocess = ev => {
+      const inp = ev.inputBuffer.getChannelData(0), k = 10 ** ((audio.cal - 100) / 20), x = new Float32Array(inp.length);
+      for (let i = 0; i < x.length; i++) x[i] = inp[i] * k;
+      const out = ev.outputBuffer.getChannelData(0);
+      const y = fn(x);
+      if (y) for (let i = 0; i < out.length; i++) out[i] = y[i]; else out.fill(0);
+    };
+    src.connect(sp); sp.connect(sink);
+    return () => { sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); };
+  }
+  const calibration = {
+    get: () => audio.cal,
+    set(db) { audio.cal = db; store.set('cal', db); },
+    // set the offset so that the analyzer's last 3 s match a sound level meter reading (dB(A))
+    matchReading(analyzer, readingDbA) {
+      const B = analyzer.blocks.slice(-30); if (B.length < 10) return null;
+      const now = 10 * Math.log10(B.reduce((s, b) => s + 10 ** (b.la / 10), 0) / B.length);
+      calibration.set(Math.round((audio.cal + readingDbA - now) * 10) / 10); return audio.cal;
+    }
+  };
+
+  async function decodeScene(scene) {
+    await resume();
+    if (!scene._buf) {
+      let ab;
+      if (scene.mp3) { const bin = atob(scene.mp3), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ab = u.buffer; }
+      else ab = await (await fetch(scene.url)).arrayBuffer();
+      scene._buf = await audio.ctx.decodeAudioData(ab);
+    }
+    const k = 10 ** ((scene.fsSPL - 100) / 20);
+    return { x: scene._buf.getChannelData(0).map(v => v * k), fs: scene._buf.sampleRate };
+  }
+  function calibrateSpeech(x, fs, target) { // scale so active speech has `target` dB SPL
+    const h = Math.round(fs * 0.1), lv = [];
+    for (let i = 0; i + h <= x.length; i += h) { let s = 0; for (let k = i; k < i + h; k++) s += x[k] * x[k]; lv.push(10 * Math.log10(s / h + 1e-20)); }
+    const top = [...lv].sort((a, b) => a - b)[Math.floor(lv.length * 0.95)] || 0;
+    const act = lv.filter(v => v > top - 20), lev = 10 * Math.log10(act.reduce((s, v) => s + 10 ** (v / 10), 0) / act.length);
+    const g = 10 ** ((target - 100 - lev) / 20); for (let i = 0; i < x.length; i++) x[i] *= g;
+  }
+  const sharpStatus = sh => !sh || sh.total === 0 ? 'none' : sh.last60 >= 3 ? 'recurring' : sh.last60 >= 1 ? 'sometimes' : 'once';
+
+  // ======================================================================
+  // RoomMonitor: live microphone -> listening environment score. No audio output.
+  // events: state {state:'idle'|'live'|'blocked'|'muted'}, update {result}, sharp {level}, clap {ok, rt|why}
+  // ======================================================================
+  class RoomMonitor extends Emitter {
+    constructor(opt = {}) { super(); this.windowSec = opt.windowSec || 30; this.state = 'idle'; this.result = null; this.clapRt = null; }
+    get running() { return !!this._stop; }
+    async start() {
+      if (this._stop) return;
+      let stream;
+      try { stream = await openMic(); } catch (e) { this._set('blocked'); return false; }
+      const an = this.analyzer = new RoomAnalyzer(audio.ctx.sampleRate); an.maxBlocks = this.windowSec * 20;
+      an.onSharp = level => this.emit('sharp', { level, stats: an.sharpStats() });
+      const stopTap = micTap(stream, 2048, x => { an.push(x); return null; });
+      let wake = null; try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+      const iv = setInterval(() => this._tick(), 1000);
+      this._stop = () => { stopTap(); clearInterval(iv); try { wake && wake.release(); } catch (e) {} };
+      this.result = null; this.clapRt = null; this._set('live');
+      return true;
+    }
+    stop() { if (!this._stop) return; this._stop(); this._stop = null; this._set('idle'); }
+    // measure echo from one hand clap; resolves {ok, rt} or {ok:false, why:'clapQuiet'|'clapNoDecay'|'clapNone'}
+    clap(timeoutMs = 9000) {
+      if (!this._stop) return Promise.resolve({ ok: false, why: 'notRunning' });
+      const an = this.analyzer; an.startClap();
+      return new Promise(res => {
+        const t0 = Date.now(), iv = setInterval(() => {
+          if (!this._stop) { clearInterval(iv); return res({ ok: false, why: 'notRunning' }); }
+          if (an.clap || Date.now() - t0 > timeoutMs) {
+            clearInterval(iv);
+            let r;
+            if (an.clap && an.clap.ok) { this.clapRt = an.clap.rt; r = { ok: true, rt: an.clap.rt }; }
+            else { an.clapWatch = null; r = { ok: false, why: an.clap ? an.clap.why : 'clapNone' }; }
+            this.emit('clap', r); this._tick(); res(r);
+          }
+        }, 200);
+      });
+    }
+    _set(s) { this.state = s; this.emit('state', { state: s }); }
+    _tick() {
+      if (!this._stop) return;
+      const an = this.analyzer, s = an.summary(null, null, this.windowSec * 10);
+      if (s && s.noiseA < 5) { if (this.state !== 'muted') this._set('muted'); return; }
+      if (this.state !== 'live') this._set('live');
+      if (!s) return;
+      if (this.clapRt) { s.rt = this.clapRt; s.rtSource = 'clap'; }
+      const r = scoreRoom(s), part = k => { const p = r.parts.find(p => p.key === k); return p ? Math.round(p.v) : null; };
+      const recent = an.blocks.slice(-10);
+      this.result = {
+        score: r.total, grade: r.grade, headline: r.headline, tips: r.tips,
+        parts: { noise: part('noise'), snr: part('snr'), rt: part('rt'), sharp: part('sharp') },
+        values: { noiseA: s.noiseA, snr: s.snr, rt: s.rt, rtSource: s.rtSource },
+        sharp: Object.assign({ status: sharpStatus(s.sharp) }, s.sharp),
+        speaking: recent.filter(b => b.la > s.noiseA + 6).length >= 3,
+        history: an.blocks.map(b => b.la)
+      };
+      this.emit('update', this.result);
+    }
+  }
+
+  // ======================================================================
+  // Simulator: audiogram -> hearing aid + hearing loss simulation on clips or live mic, plus room analysis.
+  // events: status {key, vars}, playing {playing}, score {summary, source}, fitting {rows}, live {on}, processed {}
+  // status keys: stProcessing, stLoaded {l}, stLoading, stDecoding, stBadFile, stMicBlocked, stMicStopped, stListening,
+  //              stQuiet {n}, stTalk {n}, stClap, stCheckDone
+  // ======================================================================
+  class Simulator extends Emitter {
+    constructor(opt = {}) {
+      super();
+      this.hl = (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice();
+      this.rule = opt.rule || store.get('rule', 'dsl');
+      this.mode = 'normal'; this.vol = 0; this.clip = null; this.players = null; this.playing = false; this.live = null; this.checking = null;
+    }
+    // ----- settings -----
+    setAudiogram(hl) { this.hl = hl.slice(); store.set('hl', this.hl); this._changed(); }
+    setRule(rule) { this.rule = rule; store.set('rule', rule); this._changed(); }
+    setVolume(db) { this.vol = db; if (audio.master) audio.master.gain.setTargetAtTime(PLAY * 10 ** (db / 20), audio.ctx.currentTime, 0.03); }
+    setMode(m) {
+      if (!MODES.includes(m)) return; this.mode = m;
+      if (this.players) for (const k in this.players) this.players[k].gain.gain.setTargetAtTime(k === m ? 1 : 0, audio.ctx.currentTime, 0.015);
+    }
+    fitting() { // per-band prescription table
+      const L = makeBands(48000, 512), presc = prescribe(this.hl, this.rule, L.bands);
+      return L.bands.map((b, j) => ({ b, p: presc[j] })).filter(r => r.b.fc >= 240 && r.b.fc <= 8100).map(({ b, p }) => {
+        const g = lv => Math.round(wdrcGain(p, p.ref + lv - 65));
+        return { fc: b.fc, loss: Math.round(p.h), soft: g(50), avg: g(65), loud: g(80), cr: p.cr, mpo: Math.round(p.mpo) };
+      });
+    }
+    _changed() {
+      this.emit('fitting', { rows: this.fitting() });
+      clearTimeout(this._t);
+      this._t = setTimeout(async () => {
+        if (this.live) this.live.rebuild();
+        if (this.clip) { const was = this.playing; const c = this.clip; await this._load(c.x, c.fs, c.source); if (was) this.play(); }
+      }, 250);
+    }
+    // ----- sources -----
+    async loadScene(scene, id) { this.emit('status', { key: 'stLoading' }); const { x, fs } = await decodeScene(scene); await this._load(x, fs, { kind: 'scene', id, quiet: scene.quiet }); }
+    async loadFile(file, speechDb = 65, maxSec = 60) {
+      await resume(); this.emit('status', { key: 'stDecoding' });
+      try {
+        const buf = await audio.ctx.decodeAudioData(await file.arrayBuffer());
+        const n = Math.min(buf.length, buf.sampleRate * maxSec), x = new Float32Array(n);
+        for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / buf.numberOfChannels; }
+        calibrateSpeech(x, buf.sampleRate, speechDb);
+        await this._load(x, buf.sampleRate, { kind: 'file', name: file.name.slice(0, 60), truncated: buf.length > n });
+      } catch (e) { this.emit('status', { key: 'stBadFile' }); }
+    }
+    async loadBuffer(x, fs, source) { await resume(); await this._load(x, fs, source || { kind: 'buffer' }); }
+    async _load(x, fs, source) {
+      this.stop(); this.players = null;
+      this.clip = { x, fs, source };
+      this.emit('status', { key: 'stProcessing' }); await new Promise(r => setTimeout(r, 20));
+      this.clip.res = this._process(x, fs);
+      const an = new RoomAnalyzer(fs), ps = source.quiet;
+      for (let i = 0; i < x.length; i += 1024) { if (ps) an.phase = i < ps * fs ? 'quiet' : 'talk'; an.push(x.subarray(i, i + 1024)); }
+      this.emit('score', { summary: an.summary(this.hl, this.rule), source: Object.assign({ guided: !!ps }, source) });
+      this.emit('fitting', { rows: this.fitting() });
+      this.emit('status', { key: 'stLoaded', vars: { source } });
+      this.emit('processed', {});
+    }
+    _process(x, fs) {
+      const N = 512, hop = 128;
+      const ha = makeHearingAid(fs, this.hl, { rule: this.rule }), hl1 = makeHearingLoss(fs, this.hl), hl2 = makeHearingLoss(fs, this.hl);
+      const pad = new Float32Array(x.length + 2 * N); pad.set(x);
+      const haOut = new Float32Array(pad.length), lvIn = [], lvOut = [];
+      for (let i = 0; i < pad.length; i += hop) {
+        haOut.set(ha.process(pad.subarray(i, i + hop)), i);
+        lvIn.push(Float32Array.from(ha.levelsIn)); lvOut.push(Float32Array.from(ha.levelsOut));
+      }
+      const un = hl1.process(pad), ai = hl2.process(haOut);
+      const cut = (a, d) => a.slice(d, d + x.length);
+      const out = { normal: x, unaided: cut(un, N), haout: cut(haOut, N), aided: cut(ai, 2 * N) };
+      const rms = a => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length) + 1e-12;
+      const k = rms(x) / rms(out.haout); out.haout = out.haout.map(v => v * k);
+      return { out, lvIn: lvIn.slice(2), lvOut: lvOut.slice(2), hop, fs, layout: ha.layout, presc: ha.presc };
+    }
+    // ----- playback (all four versions play in sync; setMode crossfades) -----
+    play() {
+      if (!this.clip) return false;
+      ensureCtx(); audio.ctx.resume(); this.setVolume(this.vol);
+      if (!this.players) {
+        const p = {};
+        for (const m of MODES) {
+          const b = audio.ctx.createBuffer(1, this.clip.x.length, this.clip.fs); b.copyToChannel(this.clip.res.out[m], 0);
+          p[m] = { buf: b, gain: audio.ctx.createGain() }; p[m].gain.gain.value = m === this.mode ? 1 : 0; p[m].gain.connect(audio.master);
+        }
+        this.players = p;
+      }
+      const t0 = audio.ctx.currentTime + 0.05;
+      for (const m in this.players) { const s = audio.ctx.createBufferSource(); s.buffer = this.players[m].buf; s.loop = true; s.connect(this.players[m].gain); s.start(t0); this.players[m].src = s; }
+      this.clip.t0 = t0; this.playing = true; this.emit('playing', { playing: true }); return true;
+    }
+    stop() {
+      if (this.players) for (const m in this.players) { try { this.players[m].src && this.players[m].src.stop(); } catch (e) {} }
+      if (this.playing) { this.playing = false; this.emit('playing', { playing: false }); }
+    }
+    // band levels (dB SPL) reaching the ear right now, for drawing; null when nothing plays
+    currentLevels() {
+      const atEar = this.mode === 'normal' || this.mode === 'unaided' ? 'in' : 'out';
+      if (this.live) return { levels: atEar === 'in' ? this.live.ha.levelsIn : this.live.ha.levelsOut, layout: this.live.ha.layout };
+      if (!this.playing || !this.clip) return null;
+      const c = this.clip, D = c.x.length / c.fs, tt = ((audio.ctx.currentTime - c.t0) % D + D) % D;
+      const arr = atEar === 'in' ? c.res.lvIn : c.res.lvOut, i = Math.min(arr.length - 1, Math.floor(tt * c.fs / c.res.hop));
+      return { levels: arr[i].map((_, j) => { let s = 0, n = 0; for (let k = Math.max(0, i - 6); k <= i; k++) { s += 10 ** (arr[k][j] / 10); n++; } return 10 * Math.log10(s / n); }), layout: c.res.layout };
+    }
+    // ----- live microphone -----
+    async startLive() {
+      if (this.live) return true;
+      this.stop();
+      let stream;
+      try { stream = await openMic(); } catch (e) { this.emit('status', { key: 'stMicBlocked' }); return false; }
+      const fs = audio.ctx.sampleRate, an = new RoomAnalyzer(fs); an.maxBlocks = 300;
+      let haRms = 1e-6, inRms = 1e-6;
+      const live = this.live = {
+        an, monitor: false, ha: null, u: null, a: null,
+        rebuild: () => { live.ha = makeHearingAid(fs, this.hl, { rule: this.rule }); live.u = makeHearingLoss(fs, this.hl); live.a = makeHearingLoss(fs, this.hl); }
+      };
+      live.rebuild();
+      const stopTap = micTap(stream, 1024, x => {
+        an.push(x);
+        const h = live.ha.process(x), un = live.u.process(x), ai = live.a.process(h);
+        let si = 0, sh = 0; for (let i = 0; i < x.length; i++) { si += x[i] * x[i]; sh += h[i] * h[i]; }
+        inRms = 0.95 * inRms + 0.05 * si / x.length; haRms = 0.95 * haRms + 0.05 * sh / x.length;
+        if (!live.monitor) return null;
+        const sel = { normal: x, unaided: un, aided: ai, haout: h }[this.mode], norm = this.mode === 'haout' ? Math.sqrt(inRms / haRms) : 1;
+        return norm === 1 ? sel : sel.map(v => v * norm);
+      }, audio.master);
+      live.iv = setInterval(() => { if (!this.checking) this.emit('score', { summary: an.summary(this.hl, this.rule), source: { kind: 'live' } }); }, 1000);
+      live.stop = () => { stopTap(); clearInterval(live.iv); };
+      this.emit('live', { on: true }); this.emit('status', { key: 'stListening' });
+      return true;
+    }
+    stopLive() { if (!this.live) return; this.live.stop(); this.live = null; this.checking = null; this.emit('live', { on: false }); this.emit('status', { key: 'stMicStopped' }); }
+    setMonitor(on) { if (this.live) this.live.monitor = !!on; }
+    // guided room check: 10 s quiet, 15 s talk, clap. onStep('quiet'|'talk'|'clap'|'done')
+    async roomCheck(onStep = () => {}) {
+      if (!this.live && !(await this.startLive())) return null;
+      const an = this.live.an; an.reset(); an.maxBlocks = Infinity; this.checking = true;
+      const wait = (sec, key) => new Promise(r => { let n = sec; this.emit('status', { key, vars: { n } }); const iv = setInterval(() => { n--; this.emit('status', { key, vars: { n } }); if (n <= 0) { clearInterval(iv); r(); } }, 1000); });
+      an.phase = 'quiet'; onStep('quiet'); await wait(10, 'stQuiet');
+      an.phase = 'talk'; onStep('talk'); await wait(15, 'stTalk');
+      an.phase = 'other'; onStep('clap'); this.emit('status', { key: 'stClap' }); an.startClap();
+      await new Promise(r => { const iv = setInterval(() => { if (an.clap || !an.clapWatch) { clearInterval(iv); r(); } }, 200); setTimeout(() => { clearInterval(iv); r(); }, 9000); });
+      onStep('done');
+      const summary = an.summary(this.hl, this.rule);
+      this.emit('score', { summary, source: { kind: 'check', clap: an.clap } });
+      this.emit('status', { key: 'stCheckDone' });
+      this.checking = 'done'; an.maxBlocks = 300;
+      return summary;
+    }
+  }
+
+  root.HearingEngine = { VERSION, MODES, Emitter, RoomMonitor, Simulator, calibration, resume, sharpStatus, store,
+    dsp: { AUD_F, tnAt, hlAt, makeBands, prescribe, wdrcGain, scoreRoom, RoomAnalyzer, makeHearingAid, makeHearingLoss } };
+})(typeof window !== 'undefined' ? window : globalThis);
