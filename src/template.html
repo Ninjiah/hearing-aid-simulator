@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearing aid listening simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical but warm; written for teachers, grandparents and colleagues, not audiologists.
+   IDEA: the audiologist's audiogram card, come alive: the sound in the room drawn onto the hearing chart.
+   PICTURE: a large draggable audiogram with the live sound spectrum flowing across it.
+   COLOUR and TYPE: white paper, ink, audiogram red for the hearing line, sound blue; Atkinson Hyperlegible (made for low vision readers).
+   LAYOUT: chart left and listen controls right; room score band below; fitting details folded at the end. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f141b);--card:light-dark(#f4f6f9,#171e28);--ink:light-dark(#121821,#e9eef5);--mute:light-dark(#5a6573,#9aa6b5);--line:light-dark(#dfe4ea,#2a3442);--red:light-dark(#cf1f3a,#ff5a6e);--blue:light-dark(#1f56c4,#6ea2ff);--amber:light-dark(#a86a00,#f0b13a);--band:light-dark(#121821,#06090d);--bandink:#f2f5f9}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;margin:0 0 6px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lede{font-size:17px;color:var(--mute);max-width:62ch}
+.top{background:var(--band);color:var(--bandink)}
+.top .lede{color:#b9c3cf}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:14px;padding:18px}
+.fig{position:relative;height:clamp(300px,42vw,440px);touch-action:none}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.small{font-size:14px;color:var(--mute)}
+label.small{display:block;margin:10px 0 4px}
+button,select,input[type=number]{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 14px}
+button{cursor:pointer;font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--blue);color:#fff;border-color:var(--blue)}
+button:disabled{opacity:.45;cursor:default}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.modes button{text-align:left;font-weight:400;line-height:1.25;padding:10px 12px}
+.modes button b{display:block;font-size:16px}
+.modes button span{font-size:13px;opacity:.8}
+.scenes{display:grid;gap:6px}
+.scenes button{text-align:left;font-weight:400}
+.scenes button b{font-weight:700}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
+.note{border-left:3px solid var(--amber);padding:6px 10px;font-size:14px;margin:10px 0;background:color-mix(in srgb,var(--amber) 8%,transparent)}
+.hide{display:none!important}
+.score{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.score{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(64px,9vw,96px);font-weight:700;line-height:1}
+.grade{font-size:19px;font-weight:700;margin-top:6px}
+.meter{margin:0 0 14px}
+.meter .lab{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.meter .lab b{white-space:nowrap}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--blue);transition:width .4s}
+ol.tips{padding-left:20px;margin:0}ol.tips li{margin-bottom:8px}
+.steps{display:grid;gap:6px;margin:10px 0}
+.step{padding:8px 10px;border-radius:8px;border:1px solid var(--line);font-size:15px}
+.step.now{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue)}
+.step.done{opacity:.6}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+details{border-top:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.status{font-size:14px;color:var(--mute);min-height:22px;margin-top:6px}
+
+.tabbar{position:sticky;top:0;z-index:5;background:var(--band);border-bottom:1px solid #26303d;padding:8px max(5vw,16px) 0}
+.tabbar .wrap{display:flex;gap:4px}
+.tabbar a{color:#b9c3cf;text-decoration:none;font-weight:700;padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;display:flex;align-items:center}
+.tabbar a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tabbar a:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.env{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.env{grid-template-columns:minmax(0,1fr)}}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:15px;padding:6px 12px;border-radius:99px;background:var(--card);margin-top:10px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.chip.sp i{background:var(--blue)}
+.tl{position:relative;height:220px}.tl>canvas{position:absolute;inset:0;width:100%;height:100%}
+.startbig{font-size:19px;padding:14px 22px;min-height:56px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<nav class="tabbar" aria-label="Sections"><div class="wrap">
+<a href="#environment" id="tab-env">Environment score</a>
+<a href="#simulate" id="tab-sim">Simulate hearing</a>
+</div></nav>
+
+<div id="t-env">
+<header class="band top"><div class="wrap">
+<h1>How easy is it to follow speech here?</h1>
+<p class="lede">Put this phone or computer where the child or listener sits, and press Start. It listens to the room and tells you how hard it is for someone with a hearing aid to follow speech, and what to change.</p>
+</div></header>
+<main class="band"><div class="wrap">
+<div class="env">
+  <div>
+    <button id="eStart" class="go startbig">Start listening</button>
+    <div class="big" id="eTotal" style="margin-top:18px">–</div>
+    <div class="grade" id="eGrade">Press Start to measure the room</div>
+    <div class="chip" id="eChip"><i></i><span id="eState">Not listening</span></div>
+    <p class="small" style="margin-top:12px">Score 0 to 100 from the last 30 seconds. For a good reading the room needs a mix of quiet moments and normal talking.</p>
+  </div>
+  <div>
+    <span id="eProbe" hidden></span><div class="tl"><canvas id="eTl" aria-label="Sound level over the last 60 seconds"></canvas></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>Sound level now</span><span><i style="background:var(--mute)"></i>Background noise</span><span><i style="background:var(--red);opacity:.5"></i>35 dB(A) target for background</span></div>
+  </div>
+</div>
+<div class="env" style="margin-top:28px">
+  <div>
+    <div class="meter"><div class="lab"><span>Background noise</span><b id="eNoise">–</b></div><div class="bar"><i id="ebNoise" style="width:0"></i></div><div class="small">Aim for 35 dB(A) or lower</div></div>
+    <div class="meter"><div class="lab"><span>Speech above the noise</span><b id="eSnr">–</b></div><div class="bar"><i id="ebSnr" style="width:0"></i></div><div class="small">Aim for +15 dB or more</div></div>
+    <div class="meter"><div class="lab"><span>Echo (reverberation time)</span><b id="eRt">–</b></div><div class="bar"><i id="ebRt" style="width:0"></i></div><div class="small">Aim for 0.4 s or shorter</div></div>
+    <button id="eClap" disabled>Measure echo: clap once</button>
+    <p class="small" id="eClapInfo" style="margin-top:6px">Gives a much better echo reading than listening to speech alone.</p>
+  </div>
+  <div>
+    <h3>What would help most</h3>
+    <ol class="tips" id="eTips"><li class="small">Tips appear after about 10 seconds of listening.</li></ol>
+  </div>
+</div>
+<p class="note" style="margin-top:22px">This is an estimate, not an acoustic survey. Phone and laptop microphones differ by 10 dB or more, so the noise level in dB(A) is approximate. Speech above the noise and echo are relative and hold up better. Use it to compare rooms, seats and changes, such as before and after closing a door. Sound is analysed on this device and never recorded or sent anywhere.</p>
+</div></main>
+</div>
+
+<div id="t-sim" class="hide">
+<header class="band top"><div class="wrap">
+<h1>Hear a room the way a hearing aid user does</h1>
+<p class="lede">Draw a hearing loss, then switch between normal hearing, the loss without help, and the loss with a hearing aid. Score your own room for speech and get concrete tips to make it easier to follow.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="grid">
+  <section class="card" aria-labelledby="ag-h">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="ag-h">Hearing loss</h2>
+      <select id="preset" aria-label="Audiogram preset"></select>
+    </div>
+    <p class="small">Drag the red circles to match an audiogram (both ears assumed the same). Blue shows the sound reaching the ear right now: blue below the red line is heard, blue above it is missed.</p>
+    <div class="fig" id="agfig"><svg id="ag" role="img" aria-label="Audiogram editor"></svg></div>
+    <div class="legend"><span><i style="background:var(--red)"></i>Hearing threshold</span><span><i style="background:var(--blue)"></i>Sound at the eardrum now</span><span><i style="background:var(--mute);opacity:.4;height:10px"></i>Normal hearing range</span></div>
+    <label class="small" for="rule">Hearing aid fitting</label>
+    <select id="rule"><option value="dsl">Child fitting (DSL v5-like, more gain)</option><option value="nal">Adult fitting (NAL-like, less gain)</option></select>
+  </section>
+
+  <section class="card" aria-labelledby="ls-h">
+    <h2 id="ls-h">Listen</h2>
+    <div class="tabs" role="tablist">
+      <button class="on" data-src="scene" role="tab">Examples</button>
+      <button data-src="file" role="tab">Your file</button>
+      <button data-src="live" role="tab">Live mic</button>
+    </div>
+    <div id="p-scene" class="scenes"></div>
+    <div id="p-file" class="hide">
+      <input type="file" id="file" accept="audio/*,video/*" aria-label="Choose an audio file">
+      <label class="small" for="flevel">How loud was the speech in reality?</label>
+      <select id="flevel"><option value="55">Soft voice (55 dB)</option><option value="65" selected>Normal conversation at 1 m (65 dB)</option><option value="72">Teacher's voice (72 dB)</option><option value="80">Loud or shouting (80 dB)</option></select>
+      <p class="small">Files are processed on your device and never uploaded.</p>
+    </div>
+    <div id="p-live" class="hide">
+      <p class="small">Uses this device's microphone. Put it where the listener sits. Audio stays on the device.</p>
+      <div class="row"><button id="liveBtn" class="go">Start microphone</button>
+      <label class="row small" style="margin:0"><input type="checkbox" id="monitor" style="width:22px;height:22px"> Listen live (headphones only)</label></div>
+      <p class="note">Use headphones when listening live, or the speaker will feed back into the microphone.</p>
+    </div>
+
+    <div class="modes" role="radiogroup" aria-label="What you hear">
+      <button data-mode="normal" class="on"><b>Normal hearing</b><span>The sound as it is</span></button>
+      <button data-mode="unaided"><b>Hearing loss</b><span>No hearing aid</span></button>
+      <button data-mode="aided"><b>With hearing aid</b><span>What the user perceives</span></button>
+      <button data-mode="haout"><b>Hearing aid output</b><span>What the aid sends to the ear</span></button>
+    </div>
+    <div class="row"><button id="play" class="go" style="flex:1">Play</button></div>
+    <label class="small" for="vol">Listening volume. Set it so "Normal hearing" sounds like a normal conversation.</label>
+    <input type="range" id="vol" min="-20" max="12" step="1" value="0">
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+</div>
+</div></main>
+
+<section class="band" style="background:var(--card)" aria-labelledby="sc-h"><div class="wrap">
+  <h2 id="sc-h">Listening environment score</h2>
+  <p class="small" id="scfrom">Play an example, load a file or run a room check with the microphone.</p>
+  <div class="score">
+    <div>
+      <div class="big" id="sTotal">–</div>
+      <div class="grade" id="sGrade">Not measured yet</div>
+      <p class="small" style="margin-top:8px">0 to 100. Based on background noise, speech-to-noise ratio and echo, weighted for a hearing aid user.</p>
+      <div id="check" class="hide">
+        <h3 style="margin-top:14px">Room check</h3>
+        <div class="steps" id="steps">
+          <div class="step" data-s="quiet">1. Silence: everyone quiet for 10 s, normal activity noise is fine</div>
+          <div class="step" data-s="talk">2. Talk: the usual talker speaks from their usual spot for 15 s</div>
+          <div class="step" data-s="clap">3. Clap once, loudly, from the talker's spot</div>
+        </div>
+        <div class="row"><button id="checkBtn" class="go">Start room check</button></div>
+        <label class="small" for="cal">Microphone calibration (dB). If you have a sound level meter app, enter what it shows now:</label>
+        <div class="row"><input type="number" id="calRead" placeholder="dB(A)" style="width:110px" aria-label="Sound level meter reading"><button id="calBtn">Calibrate</button><span class="small" id="calInfo"></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="meter"><div class="lab"><span>Background noise</span><b id="mNoise">–</b></div><div class="bar"><i id="bNoise" style="width:0"></i></div><div class="small">Aim for 35 dB(A) or lower</div></div>
+      <div class="meter"><div class="lab"><span>Speech above the noise</span><b id="mSnr">–</b></div><div class="bar"><i id="bSnr" style="width:0"></i></div><div class="small">Aim for +15 dB or more</div></div>
+      <div class="meter"><div class="lab"><span>Echo (reverberation time)</span><b id="mRt">–</b></div><div class="bar"><i id="bRt" style="width:0"></i></div><div class="small">Aim for 0.4 s or shorter</div></div>
+      <div class="meter"><div class="lab"><span>Speech audible with this fitting</span><b id="mSii">–</b></div><div class="bar"><i id="bSii" style="width:0;background:var(--red)"></i></div><div class="small" id="mSiiUn">Rough speech intelligibility index style estimate</div></div>
+    </div>
+    <div>
+      <h3>What would help most</h3>
+      <ol class="tips" id="tips"><li class="small">Tips appear after a measurement.</li></ol>
+    </div>
+  </div>
+  <p class="note" style="margin-top:18px">This is an estimate, not an acoustic survey. Phone and laptop microphones differ by 10 dB or more, so absolute levels need the calibration step to be trusted. Speech-to-noise and echo are relative measures and hold up better. Use the score to compare rooms and changes, such as before and after closing a window.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<details>
+  <summary>Fitting details</summary>
+  <p class="small">Approximate prescription for this audiogram. Gain in dB for soft (50 dB), average (65 dB) and loud (80 dB) speech, compression ratio, and maximum output.</p>
+  <div class="scroll"><table id="fitTab"></table></div>
+</details>
+<details>
+  <summary>How the simulation works, and its limits</summary>
+  <p><b>Hearing aid chain.</b> Calibrated input (dB SPL), omnidirectional behind-the-ear microphone with self-noise of about 28 dB SPL and input clipping at 110 dB SPL, 17 frequency bands (FFT filterbank, about 11 ms delay), prescription gain, wide dynamic range compression per band (5 ms attack, 80 ms release), maximum output limit per band, receiver response with bandwidth to about 8 kHz. Closed earmold: no direct sound. No noise reduction or directional microphones, as in a typical child fitting.</p>
+  <p><b>Prescription.</b> A rough approximation of DSL v5 (child) or NAL (adult) gain targets, not the licensed formulas. Real fittings use the child's measured ear canal acoustics and are verified on the ear.</p>
+  <p><b>Hearing loss simulation.</b> Raised thresholds, loudness recruitment (sounds grow from inaudible to full loudness over a smaller range), and spectral smearing that mimics the wider auditory filters of a damaged inner ear. It cannot show distortion of timing, tinnitus, or the extra listening effort and fatigue.</p>
+  <p><b>"Hearing aid output"</b> is the aid's output turned down to the same overall loudness as the original, so you can hear its tone and compression. <b>"With hearing aid"</b> passes that output through the hearing loss simulation.</p>
+  <p><b>Score.</b> Background noise is the A-weighted level in the silence step. Speech-to-noise compares the talk step with the silence step. Echo comes from the clap decay, or is guessed from how fast speech dies away when there is no clap. Targets follow guidance for classrooms with hearing-impaired children (ASHA, ANSI S12.60): noise 35 dB(A) or less, speech 15 dB above noise, reverberation 0.3 to 0.6 s.</p>
+  <p><b>Example voices.</b> Generated with Piper text to speech: Swedish NST voice (CC0, KBLab / National Library of Sweden) and LibriTTS voices for background talkers (CC BY 4.0). Noise and room echo are synthetic.</p>
+</details>
+</div></section>
+</div>
+
+<script>
+/*DSP*/
+</script>
+<script>
+{
+const SCENES = /*SCENES*/;
+const $ = id => document.getElementById(id);
+const PRESETS = [
+  ['Moderate loss (typical child fitting)', [40, 45, 50, 55, 60, 65, 70, 70]],
+  ['Mild sloping loss', [15, 20, 25, 35, 40, 45, 50, 55]],
+  ['Moderately severe, sloping', [45, 50, 60, 70, 75, 80, 85, 85]],
+  ['Severe, flat', [70, 75, 80, 80, 85, 85, 90, 90]],
+  ['High-frequency loss (ski slope)', [10, 10, 15, 40, 60, 70, 75, 75]],
+  ['Mid-frequency loss (cookie bite)', [20, 35, 50, 55, 50, 40, 30, 25]],
+  ['Normal hearing', [5, 5, 5, 5, 5, 5, 5, 5]]
+];
+const store = { get(k, d) { try { const v = localStorage.getItem('hs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('hs_' + k, JSON.stringify(v)); } catch (e) {} } };
+const S = { hl: store.get('hl', PRESETS[0][1].slice()), rule: store.get('rule', 'dsl'), mode: 'normal', src: 'scene', vol: 0, cal: store.get('cal', 115) };
+let ctx = null, master = null, limiter = null, viz = null;
+
+// ---------- audiogram ----------
+const ag = $('ag'), FX = AUD_F, YMIN = -10, YMAX = 120;
+let geo = null, drag = -1;
+const lx = f => { const a = Math.log(200), b = Math.log(10000); return geo.l + (Math.log(f) - a) / (b - a) * (geo.w - geo.l - geo.r); };
+const ly = d => geo.t + (d - YMIN) / (YMAX - YMIN) * (geo.h - geo.t - geo.b);
+function drawAg() {
+  const W = ag.clientWidth, H = ag.clientHeight; if (!W) return;
+  const narrow = W < 520;
+  geo = { w: W, h: H, l: narrow ? 34 : 46, r: 12, t: 26, b: 12 };
+  const css = getComputedStyle(document.documentElement);
+  let s = '';
+  for (let d = 0; d <= 120; d += narrow ? 20 : 10) s += `<line x1="${geo.l}" x2="${W - geo.r}" y1="${ly(d)}" y2="${ly(d)}" stroke="var(--line)"/><text x="${geo.l - 6}" y="${ly(d) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${d}</text>`;
+  const fl = [[250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k']];
+  for (const [f, t] of fl) s += `<line x1="${lx(f)}" x2="${lx(f)}" y1="${geo.t}" y2="${H - geo.b}" stroke="var(--line)"/><text x="${lx(f)}" y="16" text-anchor="middle" font-size="12" fill="var(--mute)">${t}${f === 250 && !narrow ? ' Hz' : ''}</text>`;
+  s += `<rect x="${geo.l}" y="${ly(-10)}" width="${W - geo.l - geo.r}" height="${ly(20) - ly(-10)}" fill="var(--mute)" opacity=".12"/>`;
+  s += `<text x="${W - geo.r - 6}" y="${ly(18)}" text-anchor="end" font-size="12" fill="var(--mute)">normal</text>`;
+  if (!narrow) s += `<text x="${geo.l + 6}" y="${H - geo.b - 8}" font-size="12" fill="var(--mute)">dB HL (louder down)</text>`;
+  s += `<g id="vz"></g>`;
+  const pts = FX.map((f, i) => `${lx(f)},${ly(S.hl[i])}`).join(' ');
+  s += `<polyline points="${pts}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
+  FX.forEach((f, i) => s += `<circle data-i="${i}" cx="${lx(f)}" cy="${ly(S.hl[i])}" r="${narrow ? 10 : 9}" fill="var(--bg)" stroke="var(--red)" stroke-width="3" style="cursor:ns-resize" tabindex="0" role="slider" aria-label="${f} Hz" aria-valuenow="${S.hl[i]}" aria-valuemin="-10" aria-valuemax="120"/>`);
+  ag.innerHTML = s;
+}
+const agRO = new ResizeObserver(drawAg); agRO.observe(ag);
+function setHl(i, v) { S.hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); drawAg(); hlChanged(); }
+ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; drag = +c.dataset.i; ag.setPointerCapture(e.pointerId); e.preventDefault(); });
+ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); const y = e.clientY - r.top; setHl(drag, YMIN + (y - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
+ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
+ag.addEventListener('keydown', e => { const c = e.target.closest('circle'); if (!c) return; const i = +c.dataset.i; if (e.key === 'ArrowDown') { setHl(i, S.hl[i] + 5); e.preventDefault(); } if (e.key === 'ArrowUp') { setHl(i, S.hl[i] - 5); e.preventDefault(); } ag.querySelector(`circle[data-i="${i}"]`).focus(); });
+$('preset').innerHTML = '<option value="">Choose a typical loss…</option>' + PRESETS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join('');
+$('preset').onchange = e => { if (e.target.value === '') return; S.hl = PRESETS[+e.target.value][1].slice(); drawAg(); hlChanged(); };
+$('rule').value = S.rule; $('rule').onchange = e => { S.rule = e.target.value; store.set('rule', S.rule); hlChanged(); };
+
+// sound overlay on the audiogram (band level -> dB HL per critical band)
+function drawViz(levels, layout) {
+  const g = ag.querySelector('#vz'); if (!g || !geo) return;
+  if (!levels) { g.innerHTML = ''; return; }
+  let pts = [], dots = '';
+  layout.bands.forEach((b, j) => {
+    if (b.fc < 200 || b.fc > 9000) return;
+    const f = Math.min(b.fc, 8000), hlv = levels[j] - tnAt(f) - 10 * Math.log10(Math.max(1, (b.hi - b.lo) / (24.7 * (4.37 * f / 1000 + 1))));
+    const d = Math.max(YMIN, Math.min(YMAX, hlv)), heard = d >= hlAt(S.hl, f);
+    pts.push(`${lx(f)},${ly(d)}`);
+    dots += `<circle cx="${lx(f)}" cy="${ly(d)}" r="5" fill="var(--blue)" opacity="${heard ? 1 : .3}"/>`;
+  });
+  g.innerHTML = `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2" opacity=".8"/>` + dots;
+}
+
+// ---------- audio setup ----------
+function ensureCtx() {
+  if (ctx) return ctx;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -8; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.1;
+  master = ctx.createGain(); master.connect(limiter); limiter.connect(ctx.destination);
+  setVol();
+  return ctx;
+}
+// internal units (1.0 = 100 dB SPL) -> playback: 65 dB SPL speech plays at about -26 dBFS at volume 0
+const PLAY = 2.8;
+function setVol() { S.vol = +$('vol').value; if (master) master.gain.setTargetAtTime(PLAY * 10 ** (S.vol / 20), ctx.currentTime, 0.03); }
+$('vol').oninput = setVol;
+const status = t => $('status').textContent = t;
+
+// ---------- offline processing of a clip ----------
+let clip = null, players = null, playing = false;
+function processClip(x, fs) {
+  const N = 512, hop = 128;
+  const ha = makeHearingAid(fs, S.hl, { rule: S.rule }), hl1 = makeHearingLoss(fs, S.hl), hl2 = makeHearingLoss(fs, S.hl);
+  const pad = new Float32Array(x.length + 2 * N); pad.set(x);
+  const haOut = new Float32Array(pad.length), lvIn = [], lvOut = [];
+  for (let i = 0; i < pad.length; i += hop) {
+    const seg = ha.process(pad.subarray(i, i + hop)); haOut.set(seg, i);
+    lvIn.push(Float32Array.from(ha.levelsIn)); lvOut.push(Float32Array.from(ha.levelsOut));
+  }
+  const un = hl1.process(pad), ai = hl2.process(haOut);
+  const cut = (a, d) => a.slice(d, d + x.length);
+  const out = { normal: x, unaided: cut(un, N), haout: cut(haOut, N), aided: cut(ai, 2 * N) };
+  const rms = a => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length) + 1e-12;
+  const k = rms(x) / rms(out.haout); out.haout = out.haout.map(v => v * k);
+  return { out, lvIn: lvIn.slice(2), lvOut: lvOut.slice(2), hop, fs, layout: ha.layout, presc: ha.presc };
+}
+function buildPlayers() {
+  stopPlay();
+  const p = {};
+  for (const m of ['normal', 'unaided', 'aided', 'haout']) {
+    const b = ctx.createBuffer(1, clip.x.length, clip.fs); b.copyToChannel(clip.res.out[m], 0);
+    p[m] = { buf: b, gain: ctx.createGain() }; p[m].gain.gain.value = m === S.mode ? 1 : 0; p[m].gain.connect(master);
+  }
+  players = p;
+}
+function startPlay() {
+  if (!clip) return;
+  ensureCtx(); ctx.resume();
+  if (!players) buildPlayers();
+  const t0 = ctx.currentTime + 0.05;
+  for (const m in players) { const s = ctx.createBufferSource(); s.buffer = players[m].buf; s.loop = true; s.connect(players[m].gain); s.start(t0); players[m].src = s; }
+  clip.t0 = t0; playing = true; $('play').textContent = 'Stop'; loopViz();
+}
+function stopPlay() {
+  if (players) for (const m in players) { try { players[m].src && players[m].src.stop(); } catch (e) {} }
+  playing = false; $('play').textContent = 'Play';
+}
+$('play').onclick = () => {
+  if (S.src === 'live') { $('liveBtn').click(); return; }
+  if (playing) stopPlay(); else if (clip) startPlay(); else status('Choose an example or a file first.');
+};
+function setMode(m) {
+  S.mode = m;
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  if (players) for (const k in players) players[k].gain.gain.setTargetAtTime(k === m ? 1 : 0, ctx.currentTime, 0.015);
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+function loopViz() {
+  cancelAnimationFrame(viz);
+  const tick = () => {
+    if (S.src === 'live' && live) drawViz(S.mode === 'normal' || S.mode === 'unaided' ? live.ha.levelsIn : live.ha.levelsOut, live.ha.layout);
+    else if (playing && clip) {
+      const t = ((ctx.currentTime - clip.t0) % (clip.x.length / clip.fs) + clip.x.length / clip.fs) % (clip.x.length / clip.fs);
+      const arr = S.mode === 'normal' || S.mode === 'unaided' ? clip.res.lvIn : clip.res.lvOut;
+      const i = Math.min(arr.length - 1, Math.floor(t * clip.fs / clip.res.hop));
+      const avg = arr[i].map((_, j) => { let s = 0, n = 0; for (let k = Math.max(0, i - 6); k <= i; k++) { s += 10 ** (arr[k][j] / 10); n++; } return 10 * Math.log10(s / n); });
+      drawViz(avg, clip.res.layout);
+    } else { drawViz(null); return; }
+    viz = requestAnimationFrame(tick);
+  };
+  tick();
+}
+async function loadClip(x, fs, label, phaseSplit) {
+  stopPlay(); players = null;
+  clip = { x, fs, label, phaseSplit };
+  status('Processing…'); await new Promise(r => setTimeout(r, 20));
+  clip.res = processClip(x, fs);
+  analyzeClip(); fitTable(clip.res);
+  status(`${label}. Press Play and switch between the four views while it plays.`);
+}
+function analyzeClip() {
+  const an = new RoomAnalyzer(clip.fs), x = clip.x, ps = clip.phaseSplit;
+  for (let i = 0; i < x.length; i += 1024) { if (ps) an.phase = i < ps * clip.fs ? 'quiet' : 'talk'; an.push(x.subarray(i, i + 1024)); }
+  showScore(an.summary(S.hl, S.rule), clip.label + (ps ? ' (first 2 s used as the silence step)' : ' (no silence step, so speech-to-noise is a rough guess)'));
+}
+let hlT = null;
+function hlChanged() {
+  store.set('hl', S.hl);
+  clearTimeout(hlT);
+  hlT = setTimeout(async () => {
+    if (live) live.rebuild();
+    if (clip) { const was = playing; await loadClip(clip.x, clip.fs, clip.label, clip.phaseSplit); if (was) startPlay(); }
+    else fitTable({ presc: prescribe(S.hl, S.rule, makeBands(48000, 512).bands), layout: makeBands(48000, 512) });
+  }, 250);
+}
+
+// ---------- sources ----------
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  S.src = b.dataset.src;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  for (const k of ['scene', 'file', 'live']) $('p-' + k).classList.toggle('hide', k !== S.src);
+  $('check').classList.toggle('hide', S.src !== 'live');
+  $('play').classList.toggle('hide', S.src === 'live');
+  if (S.src === 'live') stopPlay(); else if (live) live.stop();
+});
+$('p-scene').innerHTML = SCENES.map((s, i) => `<button data-i="${i}"><b>${s.name}</b><br><span class="small">${s.desc}</span></button>`).join('');
+$('p-scene').querySelectorAll('button').forEach(b => b.onclick = async () => {
+  ensureCtx(); ctx.resume();
+  const s = SCENES[+b.dataset.i];
+  $('p-scene').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  status('Loading…');
+  if (!s.buf) { const bin = atob(s.mp3), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); s.buf = await ctx.decodeAudioData(u.buffer); }
+  const k = 10 ** ((s.fsSPL - 100) / 20), x = s.buf.getChannelData(0).map(v => v * k);
+  await loadClip(x, s.buf.sampleRate, s.name, s.quiet);
+  startPlay();
+});
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  ensureCtx(); ctx.resume(); status('Decoding…');
+  try {
+    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    const n = Math.min(buf.length, buf.sampleRate * 60), x = new Float32Array(n);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / buf.numberOfChannels; }
+    calibrateFile(x, buf.sampleRate, +$('flevel').value);
+    await loadClip(x, buf.sampleRate, f.name.slice(0, 60) + (buf.length > n ? ' (first 60 s)' : ''), 0);
+  } catch (err) { status('Could not read that file. Try a WAV or MP3.'); }
+};
+$('flevel').onchange = () => { const f = $('file').files[0]; if (f) $('file').onchange({ target: $('file') }); };
+function calibrateFile(x, fs, target) {
+  const h = Math.round(fs * 0.1), lv = [];
+  for (let i = 0; i + h <= x.length; i += h) { let s = 0; for (let k = i; k < i + h; k++) s += x[k] * x[k]; lv.push(10 * Math.log10(s / h + 1e-20)); }
+  const top = [...lv].sort((a, b) => a - b)[Math.floor(lv.length * 0.95)] || 0;
+  const act = lv.filter(v => v > top - 20), lev = 10 * Math.log10(act.reduce((s, v) => s + 10 ** (v / 10), 0) / act.length);
+  const g = 10 ** ((target - 100 - lev) / 20); for (let i = 0; i < x.length; i++) x[i] *= g;
+}
+
+// ---------- live microphone ----------
+let live = null;
+$('liveBtn').onclick = async () => {
+  if (live) { live.stop(); return; }
+  ensureCtx(); await ctx.resume();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { status('The microphone is blocked here. Inside the Claude preview it always is: open the standalone copy of this page in a normal browser tab (https or a local file) to use live input.'); return; }
+  const fs = ctx.sampleRate, srcN = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(1024, 1, 1);
+  const an = new RoomAnalyzer(fs); an.maxBlocks = 300;
+  let haRms = 1e-6, inRms = 1e-6;
+  live = {
+    stream, an, ha: null, u: null, a: null,
+    rebuild() { this.ha = makeHearingAid(fs, S.hl, { rule: S.rule }); this.u = makeHearingLoss(fs, S.hl); this.a = makeHearingLoss(fs, S.hl); },
+    stop() { sp.disconnect(); srcN.disconnect(); stream.getTracks().forEach(t => t.stop()); clearInterval(this.iv); live = null; $('liveBtn').textContent = 'Start microphone'; $('liveBtn').classList.add('go'); drawViz(null); status('Microphone stopped.'); }
+  };
+  live.rebuild();
+  sp.onaudioprocess = ev => {
+    const inp = ev.inputBuffer.getChannelData(0), out = ev.outputBuffer.getChannelData(0);
+    const k = 10 ** ((S.cal - 100) / 20), x = new Float32Array(inp.length);
+    for (let i = 0; i < x.length; i++) x[i] = inp[i] * k;
+    an.push(x);
+    const h = live.ha.process(x), un = live.u.process(x), ai = live.a.process(h);
+    let si = 0, sh = 0; for (let i = 0; i < x.length; i++) { si += x[i] * x[i]; sh += h[i] * h[i]; }
+    inRms = 0.95 * inRms + 0.05 * si / x.length; haRms = 0.95 * haRms + 0.05 * sh / x.length;
+    const sel = { normal: x, unaided: un, aided: ai, haout: h }[S.mode], norm = S.mode === 'haout' ? Math.sqrt(inRms / haRms) : 1;
+    if ($('monitor').checked) for (let i = 0; i < out.length; i++) out[i] = sel[i] * norm; else out.fill(0);
+  };
+  srcN.connect(sp); sp.connect(master);
+  $('liveBtn').textContent = 'Stop microphone'; $('liveBtn').classList.remove('go');
+  status('Listening. The score updates every second from the last 30 s. Run the room check for a better measurement.');
+  live.iv = setInterval(() => { if (!check) showScore(an.summary(S.hl, S.rule), 'Live microphone, last 30 s (blind estimate)'); }, 1000);
+  loopViz();
+};
+$('monitor').onchange = () => { if ($('monitor').checked) status('Live listening on. Use headphones.'); };
+
+// guided room check
+let check = null;
+$('checkBtn').onclick = async () => {
+  if (!live) { await $('liveBtn').onclick(); if (!live) return; }
+  const an = live.an; an.reset(); an.maxBlocks = Infinity;
+  const steps = [...document.querySelectorAll('.step')];
+  const mark = s => steps.forEach(x => { x.classList.toggle('now', x.dataset.s === s); if (s && steps.indexOf(x) < steps.findIndex(y => y.dataset.s === s)) x.classList.add('done'); });
+  steps.forEach(x => x.classList.remove('done'));
+  check = true; $('checkBtn').disabled = true;
+  const wait = (sec, label) => new Promise(r => { let t = sec; status(`${label}: ${t} s`); const iv = setInterval(() => { t--; status(`${label}: ${t} s`); if (t <= 0) { clearInterval(iv); r(); } }, 1000); });
+  an.phase = 'quiet'; mark('quiet'); await wait(10, 'Stay quiet');
+  an.phase = 'talk'; mark('talk'); await wait(15, 'Talk now');
+  an.phase = 'other'; mark('clap'); status('Clap once now…'); an.startClap();
+  await new Promise(r => { const iv = setInterval(() => { if (an.clap || !an.clapWatch) { clearInterval(iv); r(); } }, 200); setTimeout(() => { clearInterval(iv); r(); }, 9000); });
+  steps.forEach(x => { x.classList.remove('now'); x.classList.add('done'); });
+  const res = an.summary(S.hl, S.rule);
+  showScore(res, 'Room check with the microphone' + (an.clap && !an.clap.ok ? '. Clap: ' + an.clap.why : ''));
+  status('Room check done. Live updates are paused so the result stays. Run it again after a change to compare.');
+  check = 'done'; $('checkBtn').disabled = false; an.maxBlocks = 300;
+};
+$('calInfo').textContent = `offset ${S.cal} dB`;
+$('calBtn').onclick = () => {
+  const v = +$('calRead').value; if (!live || !v) { $('calInfo').textContent = 'Start the microphone and enter a reading first.'; return; }
+  const B = live.an.blocks.slice(-30); if (B.length < 10) return;
+  const now = 10 * Math.log10(B.reduce((s, b) => s + 10 ** (b.la / 10), 0) / B.length);
+  S.cal = Math.round((S.cal + v - now) * 10) / 10; store.set('cal', S.cal); $('calInfo').textContent = `offset ${S.cal} dB (saved)`;
+};
+
+// ---------- score view ----------
+function showScore(s, from) {
+  $('scfrom').textContent = from ? 'Measured from: ' + from : '';
+  const r = scoreRoom(s);
+  if (!r) { $('sTotal').textContent = '–'; $('sGrade').textContent = 'Need a few more seconds of sound'; return; }
+  const col = r.total >= 80 ? 'var(--blue)' : r.total >= 60 ? 'var(--amber)' : 'var(--red)';
+  $('sTotal').textContent = r.total; $('sTotal').style.color = col; $('sGrade').textContent = r.grade;
+  const part = k => (r.parts.find(p => p.key === k) || { v: 0 }).v;
+  const setM = (id, txt, pct) => { $('m' + id).textContent = txt; $('b' + id).style.width = Math.max(2, pct) + '%'; };
+  setM('Noise', `${Math.round(s.noiseA)} dB(A)`, part('noise'));
+  setM('Snr', s.snr == null ? 'no speech found' : `${s.snr > 0 ? '+' : ''}${Math.round(s.snr)} dB`, s.snr == null ? 0 : part('snr'));
+  setM('Rt', s.rt == null ? 'not measurable' : `${s.rt.toFixed(1)} s${s.rtSource === 'blind' ? ' (guess)' : ''}`, s.rt == null ? 0 : part('rt'));
+  setM('Sii', s.sii == null ? '–' : `${Math.round(s.sii * 100)}%`, s.sii == null ? 0 : s.sii * 100);
+  $('mSiiUn').textContent = s.siiUn == null ? 'Rough speech intelligibility index style estimate' : `Without hearing aid: ${Math.round(s.siiUn * 100)}%. Rough SII-style estimate.`;
+  $('tips').innerHTML = r.tips.map(t => `<li>${t}</li>`).join('');
+}
+function fitTable(res) {
+  const rows = res.layout.bands.map((b, j) => ({ b, p: res.presc[j] })).filter(r => r.b.fc >= 240 && r.b.fc <= 8100);
+  $('fitTab').innerHTML = '<thead><tr><th>Band</th><th>Loss dB HL</th><th>Gain soft</th><th>Gain avg</th><th>Gain loud</th><th>Compression</th><th>Max output dB SPL</th></tr></thead><tbody>' +
+    rows.map(({ b, p }) => { const g = L => Math.round(wdrcGain(p, p.ref + L - 65)); return `<tr><td>${b.fc >= 1000 ? (b.fc / 1000).toFixed(1) + ' kHz' : Math.round(b.fc) + ' Hz'}</td><td>${Math.round(p.h)}</td><td>${g(50)}</td><td>${g(65)}</td><td>${g(80)}</td><td>${p.cr.toFixed(1)}:1</td><td>${Math.round(p.mpo)}</td></tr>`; }).join('') + '</tbody>';
+}
+fitTable({ presc: prescribe(S.hl, S.rule, makeBands(48000, 512).bands), layout: makeBands(48000, 512) });
+
+// ---------- tabs ----------
+function showTab() {
+  const env = location.hash !== '#simulate';
+  $('t-env').classList.toggle('hide', !env); $('t-sim').classList.toggle('hide', env);
+  $('tab-env').toggleAttribute('aria-current', env); $('tab-sim').toggleAttribute('aria-current', !env);
+  if (env) { $('tab-env').setAttribute('aria-current', 'page'); stopPlay(); if (live) live.stop(); }
+  else { $('tab-sim').setAttribute('aria-current', 'page'); if (envLive) envLive.stop(); drawAg(); }
+}
+window.addEventListener('hashchange', showTab);
+
+// ---------- environment score (live mic, neutral input, no output) ----------
+let envLive = null;
+$('eStart').onclick = async () => {
+  if (envLive) { envLive.stop(); return; }
+  ensureCtx(); await ctx.resume();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { $('eGrade').textContent = 'The microphone is blocked'; $('eState').textContent = 'Allow the microphone. Inside the Claude preview it is always blocked: open the standalone copy in a normal browser tab.'; return; }
+  const fs = ctx.sampleRate, srcN = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(2048, 1, 1), mute = ctx.createGain();
+  mute.gain.value = 0;
+  const an = new RoomAnalyzer(fs); an.maxBlocks = 600;
+  sp.onaudioprocess = ev => {
+    const inp = ev.inputBuffer.getChannelData(0), k = 10 ** ((S.cal - 100) / 20), x = new Float32Array(inp.length);
+    for (let i = 0; i < x.length; i++) x[i] = inp[i] * k;
+    an.push(x); ev.outputBuffer.getChannelData(0).fill(0);
+  };
+  srcN.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+  envLive = { an, stop() { sp.disconnect(); srcN.disconnect(); stream.getTracks().forEach(t => t.stop()); clearInterval(this.iv); envLive = null; $('eStart').textContent = 'Start listening'; $('eStart').classList.add('go'); $('eClap').disabled = true; $('eState').textContent = 'Not listening'; $('eChip').classList.remove('sp'); } };
+  $('eStart').textContent = 'Stop listening'; $('eStart').classList.remove('go'); $('eClap').disabled = false;
+  $('eState').textContent = 'Listening…'; $('eGrade').textContent = 'Listening, first result in a few seconds';
+  envLive.iv = setInterval(envUpdate, 1000);
+};
+let clapRt = null;
+$('eClap').onclick = () => {
+  if (!envLive) return;
+  envLive.an.startClap(); $('eClap').disabled = true; $('eClapInfo').textContent = 'Clap once now, loudly…';
+  const t0 = Date.now(), iv = setInterval(() => {
+    const an = envLive && envLive.an; if (!an) { clearInterval(iv); return; }
+    if (an.clap || Date.now() - t0 > 9000) {
+      clearInterval(iv); $('eClap').disabled = false;
+      if (an.clap && an.clap.ok) { clapRt = an.clap.rt; $('eClapInfo').textContent = `Echo measured from the clap: ${clapRt.toFixed(1)} s. Clap again to re-measure.`; }
+      else { an.clapWatch = null; $('eClapInfo').textContent = (an.clap ? an.clap.why : 'No clap heard.') + ' Try again.'; }
+      envUpdate();
+    }
+  }, 200);
+};
+function envUpdate() {
+  if (!envLive) return;
+  const an = envLive.an, s = an.summary(null, null, 300);
+  drawTl(an);
+  const recent = an.blocks.slice(-10), nz = s ? s.noiseA : null;
+  const talking = recent.length && nz != null && recent.filter(b => b.la > nz + 6).length >= 3;
+  $('eChip').classList.toggle('sp', !!talking); $('eState').textContent = talking ? 'Speech or activity heard' : 'Quiet moment';
+  if (!s) return;
+  if (s.noiseA < 5) { $('eTotal').textContent = '–'; $('eGrade').textContent = 'The microphone seems muted or silent'; return; }
+  if (clapRt) { s.rt = clapRt; s.rtSource = 'clap'; }
+  const r = scoreRoom(s);
+  const col = r.total >= 80 ? 'var(--blue)' : r.total >= 60 ? 'var(--amber)' : 'var(--red)';
+  $('eTotal').textContent = r.total; $('eTotal').style.color = col; $('eGrade').textContent = r.grade;
+  const part = k => (r.parts.find(p => p.key === k) || { v: 0 }).v;
+  const setM = (id, txt, pct) => { $('e' + id).textContent = txt; $('eb' + id).style.width = Math.max(2, pct) + '%'; };
+  setM('Noise', `${Math.round(s.noiseA)} dB(A)`, part('noise'));
+  setM('Snr', s.snr == null ? 'waiting for speech' : `${s.snr > 0 ? '+' : ''}${Math.round(s.snr)} dB`, s.snr == null ? 0 : part('snr'));
+  setM('Rt', s.rt == null ? 'clap to measure' : `${s.rt.toFixed(1)} s${s.rtSource === 'blind' ? ' (guess)' : ''}`, s.rt == null ? 0 : part('rt'));
+  $('eTips').innerHTML = r.tips.map(t => `<li>${t}</li>`).join('');
+}
+function drawTl(an) {
+  const c = $('eTl'), W = c.clientWidth, H = c.clientHeight; if (!W) return;
+  const dpr = window.devicePixelRatio || 1; c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const probe = $('eProbe'), col = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  const L = 28, B = 22, lo = 20, hi = 90, y = v => (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (H - B - 6) + 6;
+  g.font = '12px "Atkinson Hyperlegible", sans-serif'; g.fillStyle = col('--mute'); g.strokeStyle = col('--line'); g.lineWidth = 1;
+  for (let v = 30; v <= 90; v += 20) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W, y(v)); g.stroke(); g.fillText(v, 2, y(v) + 4); }
+  g.fillText(W < 420 ? '60 s ago' : '60 seconds ago', L, H - 4); g.textAlign = 'right'; g.fillText('now', W - 2, H - 4); g.textAlign = 'left';
+  g.strokeStyle = col('--red'); g.globalAlpha = .5; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, y(35)); g.lineTo(W, y(35)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  const bl = an.blocks.slice(-600), x = i => L + (W - L) * (1 - (bl.length - 1 - i) / 599);
+  g.strokeStyle = col('--blue'); g.lineWidth = 2; g.beginPath(); bl.forEach((b, i) => i ? g.lineTo(x(i), y(b.la)) : g.moveTo(x(i), y(b.la))); g.stroke();
+  const s = an.summary(null, null, 300);
+  if (s) { g.strokeStyle = col('--mute'); g.lineWidth = 2; g.beginPath(); g.moveTo(x(Math.max(0, bl.length - 300)), y(s.noiseA)); g.lineTo(W, y(s.noiseA)); g.stroke(); }
+}
+const tlRO = new ResizeObserver(() => envLive && drawTl(envLive.an)); tlRO.observe($('eTl'));
+showTab();
+}
+</script>
+</body>
+</html>
