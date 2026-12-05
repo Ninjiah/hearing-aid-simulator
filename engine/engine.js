@@ -58,7 +58,7 @@
   }
   // runs fn(calibratedBlock) for every mic block; returns a stop() function
   function micTap(stream, size, fn, toOutput) {
-    const ctx = audio.ctx, src = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(size, 1, 1);
+    const ctx = audio.ctx, sp = ctx.createScriptProcessor(size, 1, 1);
     let sink = toOutput;
     if (!sink) { sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination); }
     sp.onaudioprocess = ev => {
@@ -68,8 +68,33 @@
       const y = fn(x);
       if (y) for (let i = 0; i < out.length; i++) out[i] = y[i]; else out.fill(0);
     };
+    let src = ctx.createMediaStreamSource(stream);
     src.connect(sp); sp.connect(sink);
-    return () => { sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); };
+    const stop = () => { sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); };
+    stop.swap = ns => { src.disconnect(); stream.getTracks().forEach(t => t.stop()); stream = ns; src = ctx.createMediaStreamSource(ns); src.connect(sp); };
+    stop.stream = () => stream;
+    return stop;
+  }
+  // iOS can move recording to AirPods later (for example when playback starts). Ask for the built-in mic again
+  // on device changes and a moment after playback starts; at most a few times per minute so it never fights the system.
+  function keepBuiltIn(tap) {
+    const tries = [];
+    const attempt = async () => {
+      const now = Date.now(); while (tries.length && now - tries[0] > 60000) tries.shift();
+      if (tries.length >= 3 || !mic.bluetoothPresent) return; tries.push(now);
+      try {
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+        const alt = devs.find(d => d.label && !BT.test(d.label) && BUILTIN.test(d.label)) || devs.find(d => d.label && !BT.test(d.label));
+        if (!alt) return;
+        const ns = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: alt.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const l = (ns.getAudioTracks()[0] || {}).label || '';
+        if (BT.test(l)) { ns.getTracks().forEach(t => t.stop()); return; }
+        tap.swap(ns); mic.label = l; mic.bluetoothInput = false; mic.switched = true;
+      } catch (e) {}
+    };
+    const onChange = () => setTimeout(attempt, 500);
+    try { navigator.mediaDevices.addEventListener('devicechange', onChange); } catch (e) {}
+    return { attempt, stop: () => { try { navigator.mediaDevices.removeEventListener('devicechange', onChange); } catch (e) {} } };
   }
   const calibration = {
     get: () => audio.cal,
@@ -124,15 +149,17 @@
       }, audio.master);
       let wake = null; try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
       const iv = setInterval(() => this._tick(), 1000);
-      this._stop = () => { stopTap(); clearInterval(iv); try { wake && wake.release(); } catch (e) {} };
+      const keep = this._keep = keepBuiltIn(stopTap);
+      this._stop = () => { stopTap(); keep.stop(); clearInterval(iv); try { wake && wake.release(); } catch (e) {} };
       this.result = null; this.clapRt = null; this._set('live');
       return true;
     }
-    stop() { if (!this._stop) return; this._stop(); this._stop = null; this._listen = null; this.emit('listen', { on: false }); this._set('idle'); }
+    stop() { if (!this._stop) return; this._stop(); this._stop = null; this._keep = null; this._listen = null; this.emit('listen', { on: false }); this._set('idle'); }
     // play the room live as a hearing aid user perceives it (headphones!). Playback goes through the capped output.
     setListen(on, opt = {}) {
       this._listen = on && this._stop ? { hl: (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice(), rule: opt.rule || store.get('rule', 'dsl') } : null;
       if (this._listen && audio.master) audio.master.gain.setTargetAtTime(PLAY * 10 ** ((opt.volumeDb || 0) / 20), audio.ctx.currentTime, 0.03);
+      if (this._listen && this._keep) setTimeout(() => this._keep && this._keep.attempt(), 1200);
       this.emit('listen', { on: !!this._listen });
       return !!this._listen;
     }
