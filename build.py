@@ -19,7 +19,7 @@ for page in ('index.html', 'room/index.html'):
 
 # 2) service worker for the installable app: precache the current versioned files.
 #    Pages are fetched network-first (updates arrive as soon as online), versioned files cache-first.
-assets = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']
+assets = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/icon.svg']
 assets += re.findall(r'(?:src|href)="((?:engine|ui)/[^"]+\?v=[0-9a-f]+)"', open('index.html', encoding='utf-8').read())
 ver = hashlib.sha1(''.join(assets).encode()).hexdigest()[:8]
 sw = open('sw.template.js', encoding='utf-8').read().replace('__VERSION__', ver).replace('__ASSETS__', json.dumps(assets))
