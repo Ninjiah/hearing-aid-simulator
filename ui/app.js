@@ -164,7 +164,9 @@ function fitTable(rows) {
 sim.on('fitting', e => fitTable(e.rows)); L.onChange(() => fitTable(lastFit || sim.fitting()));
 
 // ================= ROOM TAB =================
-let clapMsg = null;
+// note: a short message shown in place of the tip for a few seconds (clap result, headphones, row explanation)
+let note = null, noteT = null, gstep = null;
+function showNote(key, ms = 6000) { note = key; clearTimeout(noteT); renderRoom(); if (ms) noteT = setTimeout(() => { note = null; renderRoom(); }, ms); }
 const DOTS = { good: '#fff', ok: '#ffd27a', bad: '#ff9aa8' };
 function setFact(id, v, val, forced) {
   const el = $(id), lvl = v == null ? null : v >= 80 ? 'good' : v >= 50 ? 'ok' : 'bad';
@@ -173,48 +175,80 @@ function setFact(id, v, val, forced) {
   el.querySelector('.st').textContent = t(st); el.querySelector('.vl').textContent = val;
 }
 const SHARP_ST = { none: 'stNoneSharp', once: 'stOnce', sometimes: 'stSometimes', recurring: 'stRecurring' };
+const GSTEP = { quiet: [1, 'gQuietH', 'gQuietP'], talk: [2, 'gTalkH', 'gTalkP'], clap: [3, 'gClapH', 'gClapP'] };
 function setBg(cls) { document.body.classList.remove('good', 'ok', 'bad'); if (cls && document.body.classList.contains('envmode')) document.body.classList.add(cls); }
 function renderRoom() {
-  const on = room.running, r = room.result;
+  const on = room.running, r = room.result, g = on && gstep && GSTEP[gstep.step];
   $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('stop', on);
-  $('rPulse').classList.toggle('on', on); $('eListen').disabled = !on; $('eListen').setAttribute('aria-pressed', room.listening); $('rFacts').classList.toggle('hide', !on && !r); $('eClap').disabled = !on;
+  $('rPulse').classList.toggle('on', on); $('eListen').disabled = !on; $('eListen').setAttribute('aria-pressed', room.listening);
+  $('rFacts').classList.toggle('hide', !!g || (!on && !r)); $('eClap').disabled = !on;
+  $('rStep').classList.toggle('hide', !g); $('eSkip').classList.toggle('hide', !g);
+  $('eClap').classList.toggle('ping', on && !g && !!r && r.values.rtSource !== 'clap');
   const head = $('rHead'), sub = $('rSub');
   if (room.state === 'blocked' || room.state === 'muted') {
     const b = room.state === 'blocked'; head.textContent = t(b ? 'micBlocked' : 'muted'); sub.textContent = t(b ? 'micBlockedSub' : 'mutedSub'); $('rNum').textContent = '–'; return setBg(null);
   }
+  if (g) { // guided step: big countdown, one instruction
+    setBg(null);
+    $('rStep').textContent = t('stepOf', { n: g[0] });
+    $('rNum').textContent = gstep.step === 'clap' ? '!' : gstep.left;
+    head.textContent = t(g[1]); sub.textContent = note ? t(note) : t(g[2]); return;
+  }
   if (!r) {
-    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = clapMsg && on ? t(clapMsg) : t(on ? 'listeningSub' : 'idleSub'); $('rNum').textContent = '–'; setBg(null);
+    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = note && on ? t(note) : t(on ? 'listeningSub' : 'idleSub'); $('rNum').textContent = '–'; setBg(null);
     ['fNoise', 'fSnr', 'fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
   }
   setBg(r.score >= 80 ? 'good' : r.score >= 60 ? 'ok' : 'bad');
   $('rNum').textContent = r.score;
   head.textContent = t({ good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', sharp: 'hSharp', wait: 'hWait' }[r.headline]);
-  sub.textContent = clapMsg ? t(clapMsg) : t('s_' + (r.headline === 'good' ? 'allGood' : r.tips[0]));
+  sub.textContent = note ? t(note) : t('s_' + (r.headline === 'good' ? 'allGood' : r.tips[0]));
   const v = r.values, p = r.parts, sh = r.sharp;
   setFact('fNoise', p.noise, `${Math.round(v.noiseA)} dB(A)`);
   setFact('fSnr', v.snr == null ? null : p.snr, v.snr == null ? '' : `${v.snr > 0 ? '+' : ''}${Math.round(v.snr)} dB`, v.snr == null ? 'stWait' : null);
   setFact('fSharp', sh.status === 'recurring' ? 20 : sh.status === 'sometimes' ? 60 : 100, sh.total ? t('countN', { n: sh.total }) : '', SHARP_ST[sh.status]);
   setFact('fRt', v.rt == null ? null : p.rt, v.rt == null ? '' : `${num(v.rt, 1)} s${v.rtSource === 'blind' ? '?' : ''}`);
 }
-room.on('state', renderRoom); room.on('update', () => { if (clapMsg !== 'clapNow') renderRoom(); }); L.onChange(renderRoom);
+room.on('state', renderRoom); room.on('update', () => { if (note !== 'clapNow') renderRoom(); }); L.onChange(renderRoom);
 room.on('sharp', () => { const el = $('fSharp'); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700); });
+room.on('step', e => {
+  if (e.step === 'done') { gstep = null; showNote(e.clap && !e.clap.ok && e.clap.why !== 'notRunning' ? e.clap.why : 'gDoneP', 6000); return; }
+  gstep = e.step === 'aborted' ? null : e; renderRoom();
+});
 $('eStart').onclick = async () => {
-  if (room.running) return room.stop();
-  if (await room.start() && E.mic.bluetoothInput) { clapMsg = 'micBt'; renderRoom(); setTimeout(() => { if (clapMsg === 'micBt') { clapMsg = null; renderRoom(); } }, 8000); }
+  if (room.running) { gstep = null; return room.stop(); }
+  if (!(await room.start())) return;
+  if (E.mic.bluetoothInput) showNote('micBt', 8000);
+  room.guided({ quiet: 10, talk: 15 });
 };
+$('eSkip').onclick = () => room.skip();
 $('eListen').onclick = () => {
   const on = room.setListen(!room.listening, { audiogram: sim.hl, rule: sim.rule });
   const bt = E.mic.bluetoothPresent || E.mic.bluetoothInput;
-  clapMsg = on ? (bt ? 'listenOnBt' : 'listenOn') : 'listenOff'; renderRoom();
-  clearTimeout($('eListen')._t); $('eListen')._t = setTimeout(() => { if (/^listen/.test(clapMsg || '')) { clapMsg = null; renderRoom(); } }, bt ? 8000 : 5000);
+  showNote(on ? (bt ? 'listenOnBt' : 'listenOn') : 'listenOff', bt ? 8000 : 5000);
 };
 room.on('listen', renderRoom);
-$('eClap').onclick = async () => {
-  $('eClap').disabled = true; clapMsg = 'clapNow'; $('rSub').textContent = t('clapNow');
+$('eClap').onclick = async e => {
+  e.stopPropagation();
+  $('eClap').disabled = true; showNote('clapNow', 0);
   const r = await room.clap();
-  clapMsg = r.ok ? 'clapOk' : r.why === 'notRunning' ? null : r.why; renderRoom();
-  setTimeout(() => { clapMsg = null; renderRoom(); }, 5000);
+  showNote(r.ok ? 'clapOk' : r.why === 'notRunning' ? null : r.why, 5000);
 };
+// tap a row: one-sentence explanation
+const EX = { fNoise: 'ex_noise', fSnr: 'ex_snr', fSharp: 'ex_sharp', fRt: 'ex_rt' };
+for (const id in EX) { const el = $(id); el.onclick = () => showNote(EX[id], 7000); el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNote(EX[id], 7000); } }; }
+
+// first-time intro (three cards), "?" reopens it
+const cards = $('icards'), nCards = 3;
+const cardIdx = () => Math.round(cards.scrollLeft / Math.max(1, cards.clientWidth));
+function introUi() { const i = cardIdx(); $('idots').querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i)); $('iNext').textContent = t(i >= nCards - 1 ? 'introDone' : 'introNext'); }
+function openIntro() { $('intro').classList.remove('hide'); cards.scrollLeft = 0; introUi(); $('iNext').focus(); }
+function closeIntro() { $('intro').classList.add('hide'); E.store.set('introSeen', true); }
+cards.addEventListener('scroll', () => requestAnimationFrame(introUi));
+$('iNext').onclick = () => { const i = cardIdx(); if (i >= nCards - 1) closeIntro(); else cards.scrollTo({ left: (i + 1) * cards.clientWidth, behavior: 'smooth' }); };
+$('iSkip').onclick = closeIntro;
+$('helpBtn').onclick = openIntro;
+$('intro').addEventListener('keydown', e => { if (e.key === 'Escape') closeIntro(); if (e.key === 'ArrowRight') $('iNext').click(); if (e.key === 'ArrowLeft') cards.scrollTo({ left: Math.max(0, cardIdx() - 1) * cards.clientWidth, behavior: 'smooth' }); });
+L.onChange(introUi);
 
 // ================= TABS =================
 function showTab() {
@@ -229,5 +263,6 @@ window.addEventListener('hashchange', showTab);
 fitTable(sim.fitting());
 L.apply();
 showTab();
+if (!E.store.get('introSeen', false) && location.hash !== '#simulate') openIntro();
 if ('serviceWorker' in navigator && !window.NO_SW && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

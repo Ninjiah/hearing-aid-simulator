@@ -106,8 +106,8 @@ body.envmode .lang button[aria-pressed=true]{background:#fff;color:#121821;borde
 .fact .vl{font-size:13px;opacity:.8;white-space:nowrap;min-width:54px;text-align:right}
 .fact button{min-height:32px;padding:2px 10px;font-size:14px;margin-left:8px;background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
 .rbtns{display:flex;gap:10px}
-.roomlisten{flex:none;width:64px;min-height:64px;border-radius:16px;background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.7);display:grid;place-items:center;padding:0}
-.roomlisten svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.roomlisten{flex:1;min-height:64px;gap:8px;font-size:16px;white-space:nowrap;padding:0 10px;display:flex!important;align-items:center;justify-content:center;border-radius:16px;background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.7);display:grid;place-items:center;padding:0}
+.roomlisten svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .roomlisten[aria-pressed=true]{background:#fff;color:#121821;border-color:#fff}
 .roomlisten:disabled{opacity:.35}
 .roombtn{flex:1;width:100%;font-size:22px;min-height:64px;border-radius:16px;background:#fff;color:#121821;border:0;box-shadow:0 6px 20px rgba(0,0,0,.18)}
@@ -117,3 +117,28 @@ body.envmode .lang button[aria-pressed=true]{background:#fff;color:#121821;borde
 .about summary{font-size:14px;justify-content:center;min-height:36px;font-weight:400;text-decoration:underline}
 .about[open]{text-align:left}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}body.envmode{transition:none}.pulse.on{animation:none}}
+
+/* help, guided steps, row explanations, intro */
+.helpbtn{display:none;min-height:36px;min-width:40px;padding:2px 10px;margin-left:auto;align-self:center;margin-bottom:4px;border-radius:50%;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);font-size:16px}
+body.envmode .helpbtn{display:block}
+body.envmode .lang{margin-left:6px}
+.rstep{font-size:15px;font-weight:700;letter-spacing:.02em;opacity:.85;background:rgba(255,255,255,.16);padding:4px 12px;border-radius:99px}
+.skip{background:transparent;border:0;color:#fff;text-decoration:underline;font-weight:400;font-size:15px;min-height:40px;opacity:.9}
+.fact{cursor:pointer}
+.fact:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}50%{box-shadow:0 0 0 6px rgba(255,255,255,0)}}
+.fact button.ping{animation:ping 1.6s ease-in-out infinite;background:rgba(255,255,255,.2)}
+.intro{position:fixed;inset:0;z-index:20;background:#2a3442;color:#fff;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}
+.icards{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.icards::-webkit-scrollbar{display:none}
+.icard{flex:0 0 100%;min-width:0;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 28px}
+.icard svg{width:min(150px,38vw);height:auto;fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;margin-bottom:22px}
+.icard h2{font-size:clamp(26px,7vw,36px);line-height:1.15;margin:0 0 10px;text-wrap:balance}
+.icard p{font-size:18px;max-width:30ch;opacity:.9;margin:0 auto;text-wrap:balance}
+.idots{display:flex;gap:8px;justify-content:center;margin:12px 0 18px}
+.idots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.35)}
+.idots i.on{background:#fff}
+.ibtns{display:flex;gap:10px;padding:0 20px;max-width:560px;width:100%;margin:0 auto}
+.ilink{background:transparent;color:#fff;border:0;font-weight:400;text-decoration:underline}
+.inext{flex:1;min-height:60px;font-size:20px;border-radius:16px;background:#fff;color:#121821;border:0}
+@media(prefers-reduced-motion:reduce){.fact button.ping{animation:none}}

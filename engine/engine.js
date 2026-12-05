@@ -3,7 +3,7 @@
    See docs/ENGINE.md for the API. Requires dsp.js to be loaded first. */
 (function (root) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const PLAY = 2.8; // internal units (1.0 = 100 dB SPL) -> playback; 65 dB SPL speech plays near -26 dBFS at volume 0
   const MODES = ['normal', 'unaided', 'aided', 'haout'];
 
@@ -154,7 +154,7 @@
       this.result = null; this.clapRt = null; this._set('live');
       return true;
     }
-    stop() { if (!this._stop) return; this._stop(); this._stop = null; this._keep = null; this._listen = null; this.emit('listen', { on: false }); this._set('idle'); }
+    stop() { if (!this._stop) return; this._stop(); this._stop = null; this._keep = null; this._listen = null; this._g = null; this.emit('listen', { on: false }); this._set('idle'); }
     // play the room live as a hearing aid user perceives it (headphones!). Playback goes through the capped output.
     setListen(on, opt = {}) {
       this._listen = on && this._stop ? { hl: (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice(), rule: opt.rule || store.get('rule', 'dsl') } : null;
@@ -181,6 +181,27 @@
         }, 200);
       });
     }
+    // Guided measurement: quiet -> talk -> clap. Emits 'step' {step:'quiet'|'talk'|'clap'|'done'|'aborted', left (s)}.
+    // Resolves with the clap result (or null when skipped/stopped). Call skip() to jump to free listening.
+    async guided(opt = {}) {
+      if (!this._stop) return null;
+      const an = this.analyzer, quiet = opt.quiet || 10, talk = opt.talk || 15;
+      const token = this._g = {};
+      const alive = () => this._stop && this._g === token;
+      const count = (step, sec) => new Promise(res => {
+        let left = sec; this.emit('step', { step, left });
+        const iv = setInterval(() => { if (!alive()) { clearInterval(iv); return res(false); } left--; this.emit('step', { step, left }); if (left <= 0) { clearInterval(iv); res(true); } }, 1000);
+      });
+      an.phase = 'quiet'; if (!(await count('quiet', quiet))) { an.phase = 'live'; this.emit('step', { step: 'aborted' }); return null; }
+      an.phase = 'talk'; if (!(await count('talk', talk))) { an.phase = 'live'; this.emit('step', { step: 'aborted' }); return null; }
+      an.phase = 'live'; this.emit('step', { step: 'clap', left: 0 });
+      const r = await this.clap(opt.clapTimeout || 8000);
+      if (!alive()) return null;
+      this._g = null; this.emit('step', { step: 'done', clap: r }); this._tick();
+      return r;
+    }
+    skip() { if (this._g) { this._g = null; if (this.analyzer) { this.analyzer.phase = 'live'; this.analyzer.clapWatch = null; } this.emit('step', { step: 'aborted' }); } }
+    get guiding() { return !!this._g; }
     _set(s) { this.state = s; this.emit('state', { state: s }); }
     _tick() {
       if (!this._stop) return;
