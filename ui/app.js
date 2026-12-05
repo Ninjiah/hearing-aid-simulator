@@ -214,11 +214,16 @@ room.on('step', e => {
   if (e.step === 'done') { gstep = null; showNote(e.clap && !e.clap.ok && e.clap.why !== 'notRunning' ? e.clap.why : 'gDoneP', 6000); return; }
   gstep = e.step === 'aborted' ? null : e; renderRoom();
 });
-$('eStart').onclick = async () => {
-  if (room.running) { gstep = null; return room.stop(); }
+let afterIntro = null;
+async function startRoom() {
   if (!(await room.start())) return;
   if (E.mic.bluetoothInput) showNote('micBt', 8000);
   room.guided({ quiet: 10, talk: 15 });
+}
+$('eStart').onclick = () => {
+  if (room.running) { gstep = null; return room.stop(); }
+  if (!E.store.get('introSeen', false)) { afterIntro = startRoom; return openIntro(); }
+  startRoom();
 };
 $('eSkip').onclick = () => room.skip();
 $('eListen').onclick = () => {
@@ -242,7 +247,7 @@ const cards = $('icards'), nCards = 3;
 const cardIdx = () => Math.round(cards.scrollLeft / Math.max(1, cards.clientWidth));
 function introUi() { const i = cardIdx(); $('idots').querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i)); $('iNext').textContent = t(i >= nCards - 1 ? 'introDone' : 'introNext'); }
 function openIntro() { $('intro').classList.remove('hide'); cards.scrollLeft = 0; introUi(); $('iNext').focus(); }
-function closeIntro() { $('intro').classList.add('hide'); E.store.set('introSeen', true); }
+function closeIntro() { $('intro').classList.add('hide'); E.store.set('introSeen', true); const f = afterIntro; afterIntro = null; if (f) f(); }
 cards.addEventListener('scroll', () => requestAnimationFrame(introUi));
 $('iNext').onclick = () => { const i = cardIdx(); if (i >= nCards - 1) closeIntro(); else cards.scrollTo({ left: (i + 1) * cards.clientWidth, behavior: 'smooth' }); };
 $('iSkip').onclick = closeIntro;
@@ -263,6 +268,5 @@ window.addEventListener('hashchange', showTab);
 fitTable(sim.fitting());
 L.apply();
 showTab();
-if (!E.store.get('introSeen', false) && location.hash !== '#simulate') openIntro();
 if ('serviceWorker' in navigator && !window.NO_SW && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
