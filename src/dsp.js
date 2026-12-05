@@ -278,14 +278,14 @@ class RoomAnalyzer {
     if (e[i] > w.peak) { w.peak = e[i]; w.pi = i; }
     if (w.pi >= 0 && i - w.pi > 250) { // 2.5 s after peak: evaluate
       this.clapWatch = null;
-      if (w.peak - nz < 25) { this.clap = { ok: false, why: 'Clap was not loud enough above the background.' }; return; }
+      if (w.peak - nz < 25) { this.clap = { ok: false, why: 'clapQuiet' }; return; }
       const tail = e.slice(w.pi, i), top = w.peak - 5, bot = Math.max(w.peak - 35, nz + 8);
       const xs = [], ys = [];
       tail.forEach((v, k) => { if (v <= top && v >= bot) { xs.push(k * 0.01); ys.push(v); } });
       const firstBelow = tail.findIndex(v => v < bot);
-      if (xs.length < 3 || firstBelow < 0) { this.clap = { ok: false, why: 'Could not see a clean decay. Try again with less noise.' }; return; }
+      if (xs.length < 3 || firstBelow < 0) { this.clap = { ok: false, why: 'clapNoDecay' }; return; }
       const sl = slope(xs.filter((_, k) => k < firstBelow), ys.filter((_, k) => k < firstBelow));
-      this.clap = sl < 0 ? { ok: true, rt: clamp(-60 / sl, 0.1, 4) } : { ok: false, why: 'Decay not measurable.' };
+      this.clap = sl < 0 ? { ok: true, rt: clamp(-60 / sl, 0.1, 4) } : { ok: false, why: 'clapNoDecay' };
     }
   }
   noiseLevel(phase) {
@@ -353,28 +353,27 @@ const psub = (a, b) => (a - b < 0.5 ? b - 7 : dbp(10 ** (a / 10) - 10 ** (b / 10
 function pct(a, p) { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.floor(p * (s.length - 1))))]; }
 function slope(x, y) { const n = x.length, mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n; let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; } return sxy / sxx; }
 
-// ---- score + tips ----
+// ---- score + tips (returns language-neutral keys) ----
 function scoreRoom(s) {
   if (!s) return null;
   const parts = [];
-  const nS = lerpTab([30, 35, 45, 55, 60], [100, 85, 50, 10, 0], s.noiseA);
-  parts.push({ key: 'noise', w: 0.3, v: nS });
+  parts.push({ key: 'noise', w: 0.3, v: lerpTab([30, 35, 45, 55, 60], [100, 85, 50, 10, 0], s.noiseA) });
   if (s.snr != null) parts.push({ key: 'snr', w: 0.45, v: lerpTab([-5, 0, 5, 10, 15, 20], [0, 10, 35, 65, 90, 100], s.snr) });
   if (s.rt != null) parts.push({ key: 'rt', w: 0.25, v: lerpTab([0.3, 0.4, 0.6, 0.8, 1.2, 1.6], [100, 90, 70, 45, 15, 0], s.rt) });
   const W = parts.reduce((a, p) => a + p.w, 0), total = Math.round(parts.reduce((a, p) => a + p.w * p.v, 0) / W);
-  const grade = total >= 80 ? 'Good for hearing aid users' : total >= 60 ? 'OK, but listening takes effort' : total >= 40 ? 'Difficult' : 'Very difficult';
+  const grade = total >= 80 ? 'good' : total >= 60 ? 'ok' : total >= 40 ? 'hard' : 'vhard';
   const tips = [];
   const by = k => (parts.find(p => p.key === k) || {}).v;
-  if (s.snr != null && by('snr') < 90) tips.push({ p: 100 - by('snr'), t: 'Bring the talker closer, or the listener closer to the talker. Halving the distance gives up to 6 dB more speech over the noise.' },
-    { p: 90 - by('snr'), t: 'For school or meetings, ask about a remote microphone system (FM or digital) worn by the talker. It is the biggest single improvement in noise.' },
-    { p: 70 - by('snr'), t: 'One person talks at a time. Face the listener so they can also lip-read.' });
-  if (by('noise') < 85) tips.push({ p: 95 - by('noise'), t: 'Lower the background: close windows and doors, switch off fans, projectors or the TV, and put felt pads under chair legs.' },
-    { p: 60 - by('noise'), t: 'Seat the listener away from noise sources such as ventilation, corridors, kitchens and windows facing traffic.' });
-  if (s.rt != null && by('rt') < 85) tips.push({ p: 92 - by('rt'), t: 'The room echoes. Add soft surfaces: rugs, curtains, upholstered furniture, bookshelves, or acoustic panels on the ceiling and back wall.' });
-  if (s.snr == null) tips.push({ p: 50, t: 'No clear speech was detected. Talk (or play speech) for 10 to 20 seconds to measure the speech-to-noise ratio, which matters most.' });
-  if (!tips.length) tips.push({ p: 1, t: 'This is a good listening environment. Keep it that way, and still face the listener when you talk.' });
+  if (s.snr != null && by('snr') < 90) tips.push({ p: 100 - by('snr'), k: 'closer' }, { p: 90 - by('snr'), k: 'remote' }, { p: 70 - by('snr'), k: 'oneAtATime' });
+  if (by('noise') < 85) tips.push({ p: 95 - by('noise'), k: 'lowerNoise' }, { p: 60 - by('noise'), k: 'seatAway' });
+  if (s.rt != null && by('rt') < 85) tips.push({ p: 92 - by('rt'), k: 'echo' });
+  if (s.snr == null) tips.push({ p: 50, k: 'noSpeech' });
+  if (!tips.length) tips.push({ p: 1, k: 'allGood' });
   tips.sort((a, b) => b.p - a.p);
-  return { total, grade, parts, tips: tips.slice(0, 4).map(x => x.t) };
+  // main problem, for one plain-language headline
+  const worst = parts.filter(p => p.v < 70).sort((a, b) => a.v - b.v)[0];
+  const headline = worst ? worst.key : s.snr == null ? 'wait' : 'good';
+  return { total, grade, parts, headline, tips: tips.slice(0, 4).map(x => x.k) };
 }
 
 if (typeof module !== 'undefined') module.exports = { makeHearingAid, makeHearingLoss, RoomAnalyzer, scoreRoom, prescribe, wdrcGain, makeBands, AUD_F, REF, tnAt, hlAt };
