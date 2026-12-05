@@ -86,7 +86,7 @@ summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:fl
 
 /* room tab: one phone screen */
 .room{max-width:560px;margin:0 auto;padding:10px 18px calc(12px + env(safe-area-inset-bottom));min-height:calc(100svh - 52px);display:flex;flex-direction:column;gap:10px}
-.ring{position:relative;width:min(190px,46vw,26svh);aspect-ratio:1;margin:2px auto 0}
+.ring{position:relative;width:min(170px,42vw,23svh);aspect-ratio:1;margin:2px auto 0}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:14}
 .ring .trk{stroke:var(--line)}
@@ -104,11 +104,12 @@ summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:fl
 .todo li{display:flex;gap:10px;align-items:flex-start;font-size:16px;line-height:1.35}
 .todo li::before{content:"";flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--blue)}
 .facts{display:grid;gap:2px}
-.fact{display:flex;align-items:center;gap:10px;min-height:42px;border-bottom:1px solid var(--line);font-size:16px}
+.fact{display:flex;align-items:center;gap:10px;min-height:40px;transition:background .3s;border-bottom:1px solid var(--line);font-size:16px}
 .fact:last-child{border-bottom:0}
+.fact.flash{background:color-mix(in srgb,var(--red) 18%,transparent);border-radius:6px}
 .fact .dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--line)}
 .fact .nm{flex:1}
-.fact .st{font-weight:700;white-space:nowrap;min-width:56px}
+.fact .st{font-weight:700;white-space:nowrap;min-width:7.2em;text-align:right}
 .fact .vl{font-size:13px;color:var(--mute);white-space:nowrap;min-width:58px;text-align:right}
 .fact button{min-height:32px;padding:2px 10px;font-size:14px;margin-left:8px}
 .roombtn{margin-top:auto;width:100%;font-size:19px;min-height:56px;border-radius:14px}
@@ -136,6 +137,7 @@ summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:fl
   <div class="facts hide" id="rFacts">
     <div class="fact" id="fNoise"><i class="dot"></i><span class="nm" data-t="fNoise"></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fSnr"><i class="dot"></i><span class="nm" data-t="fSnr"></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fSharp"><i class="dot"></i><span class="nm" data-t="fSharp"></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fRt"><i class="dot"></i><span class="nm"><span data-t="fRt"></span> <button id="eClap" data-t="clapBtn"></button></span><span class="st"></span><span class="vl"></span></div>
   </div>
   <button id="eStart" class="go roombtn" data-t="start"></button>
@@ -492,7 +494,7 @@ class RoomAnalyzer {
     this.bp = new Float64Array(this.layout.bands.length);
     this.maxBlocks = Infinity; this.reset();
   }
-  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.clap = null; this.clapWatch = null; }
+  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.clap = null; this.clapWatch = null; this.frames = 0; this.hfBg = null; this.hfHist = []; this.sharp = []; this.lastSharp = -1e9; this.onSharp = null; }
   push(x) { // x: calibrated internal units
     const { N, hop } = this;
     for (let i = 0; i < x.length; i++) {
@@ -508,6 +510,7 @@ class RoomAnalyzer {
     let tot = 0, totA = 0;
     layout.bands.forEach((b, j) => { if (b.fc < 100) return; tot += this.bp[j]; totA += this.bp[j] * 10 ** (b.aw / 10); });
     this.env.push(dbp(tot) + REF);
+    this._sharpFrame();
     if (this.env.length > 3000) this.env.splice(0, this.env.length - 3000);
     if (!this.acc) this.acc = new Float64Array(this.bp.length + 1);
     for (let j = 0; j < this.bp.length; j++) this.acc[j] += this.bp[j];
@@ -539,6 +542,27 @@ class RoomAnalyzer {
   noiseLevel(phase) {
     const b = this.blocks.filter(x => !phase || x.phase === phase).map(x => x.la);
     return b.length ? pct(b, phase === 'quiet' ? 0.5 : 0.1) : 30;
+  }
+  // sharp sounds: sudden, loud, high-frequency (2-8 kHz) events such as metal on porcelain or rustling plastic
+  _sharpFrame() {
+    this.frames++;
+    let hf = 0, lf = 0;
+    this.layout.bands.forEach((b, j) => { if (b.fc >= 2000 && b.fc <= 8500) hf += this.bp[j]; else if (b.fc >= 100 && b.fc < 1000) lf += this.bp[j]; });
+    const H = dbp(hf) + REF, L = dbp(lf) + REF, hist = this.hfHist;
+    hist.push(H); if (hist.length > 4) hist.shift();
+    if (this.hfBg == null) this.hfBg = H;
+    const rise = H - Math.min(...hist), ref = this.hfBg;
+    if (H > ref + 15 && rise > 10 && H >= 62 && H > L + 6 && this.frames - this.lastSharp > 30) {
+      this.lastSharp = this.frames; this.sharp.push({ t: this.frames * 0.01, lvl: H });
+      if (this.sharp.length > 500) this.sharp.shift();
+      if (this.onSharp) this.onSharp(H);
+    }
+    // slow background: follows downward fast, upward slowly
+    this.hfBg = H < this.hfBg ? 0.9 * this.hfBg + 0.1 * H : 0.995 * this.hfBg + 0.005 * H;
+  }
+  sharpStats() {
+    const now = this.frames * 0.01, last60 = this.sharp.filter(e => now - e.t <= 60).length;
+    return { total: this.sharp.length, last60, minutes: now / 60 };
   }
   blindRT() {
     const e = this.env, nz = pct(e, 0.1), rts = [];
@@ -594,7 +618,7 @@ class RoomAnalyzer {
       };
       sii = calc(true); siiUn = calc(false);
     }
-    return { mode: quiet.length >= 20 ? 'guided' : 'blind', noiseA, speechA, snr, rt, rtSource: this.clap && this.clap.ok ? 'clap' : 'blind', sii, siiUn, seconds: B.length / 10 };
+    return { mode: quiet.length >= 20 ? 'guided' : 'blind', noiseA, speechA, snr, rt, rtSource: this.clap && this.clap.ok ? 'clap' : 'blind', sii, siiUn, seconds: B.length / 10, sharp: this.sharpStats() };
   }
 }
 const psub = (a, b) => (a - b < 0.5 ? b - 7 : dbp(10 ** (a / 10) - 10 ** (b / 10)));
@@ -607,6 +631,7 @@ function scoreRoom(s) {
   const parts = [];
   parts.push({ key: 'noise', w: 0.3, v: lerpTab([30, 35, 45, 55, 60], [100, 85, 50, 10, 0], s.noiseA) });
   if (s.snr != null) parts.push({ key: 'snr', w: 0.45, v: lerpTab([-5, 0, 5, 10, 15, 20], [0, 10, 35, 65, 90, 100], s.snr) });
+  if (s.sharp && s.sharp.minutes > 0.25) parts.push({ key: 'sharp', w: 0.15, v: lerpTab([0, 1, 3, 6], [100, 80, 45, 10], s.sharp.last60) });
   if (s.rt != null) parts.push({ key: 'rt', w: 0.25, v: lerpTab([0.3, 0.4, 0.6, 0.8, 1.2, 1.6], [100, 90, 70, 45, 15, 0], s.rt) });
   const W = parts.reduce((a, p) => a + p.w, 0), total = Math.round(parts.reduce((a, p) => a + p.w * p.v, 0) / W);
   const grade = total >= 80 ? 'good' : total >= 60 ? 'ok' : total >= 40 ? 'hard' : 'vhard';
@@ -615,6 +640,7 @@ function scoreRoom(s) {
   if (s.snr != null && by('snr') < 90) tips.push({ p: 100 - by('snr'), k: 'closer' }, { p: 90 - by('snr'), k: 'remote' }, { p: 70 - by('snr'), k: 'oneAtATime' });
   if (by('noise') < 85) tips.push({ p: 95 - by('noise'), k: 'lowerNoise' }, { p: 60 - by('noise'), k: 'seatAway' });
   if (s.rt != null && by('rt') < 85) tips.push({ p: 92 - by('rt'), k: 'echo' });
+  if (by('sharp') != null && by('sharp') < 85) tips.push({ p: 90 - by('sharp'), k: 'sharp' });
   if (s.snr == null) tips.push({ p: 50, k: 'noSpeech' });
   if (!tips.length) tips.push({ p: 1, k: 'allGood' });
   tips.sort((a, b) => b.p - a.p);
@@ -642,6 +668,8 @@ sv: {
   muted: 'Mikrofonen verkar vara tyst', mutedSub: 'Kontrollera att mikrofonen inte är avstängd.',
   hGood: 'Här är det lätt att höra', hNoise: 'För mycket bakgrundsljud', hSnr: 'Talet drunknar i bruset', hRt: 'Rummet ekar', hWait: 'Prata som vanligt en stund',
   sGood: 'Bra ljudmiljö för den som har hörapparat.', sOk: 'Det går, men det kräver ansträngning att lyssna.', sHard: 'Svårt att följa tal med hörapparat.', sVhard: 'Mycket svårt att följa tal med hörapparat.', sWait: 'Då kan vi mäta hur tydligt talet hörs över bakgrunden.',
+  fSharp: 'Skarpa ljud', stNoneSharp: 'Inga', stOnce: 'Enstaka', stSometimes: 'Ibland', stRecurring: 'Återkommande', countN: '{n} st', hSharp: 'Skarpa ljud återkommer',
+  t_sharp: 'Skarpa ljud återkommer (till exempel bestick mot porslin eller prasslande plast). De förstärks extra i hörapparaten. Lägg duk eller underlägg på bordet, filttassar under stolarna och välj mjukare material.', s_sharp: 'Dämpa skarpa ljud: duk på bordet, filttassar, mjukare material.',
   fNoise: 'Bakgrundsljud', fSnr: 'Tal över bruset', fRt: 'Eko', fRtLong: 'Eko (efterklangstid)',
   stGood: 'Bra', stOk: 'Okej', stBad: 'Dåligt', stWait: 'Väntar', stNone: '–',
   clapBtn: 'Klappa', clapNow: 'Klappa en gång nu, högt', clapOk: 'Ekot är mätt med klappen.', clapQuiet: 'Klappen hördes inte tydligt. Försök igen, lite högre.', clapNoDecay: 'Ekot gick inte att mäta. Försök igen när det är tystare.', clapNone: 'Ingen klapp hördes. Försök igen.',
@@ -700,6 +728,8 @@ en: {
   muted: 'The microphone seems silent', mutedSub: 'Check that the microphone is not muted.',
   hGood: 'Easy to hear here', hNoise: 'Too much background noise', hSnr: 'Speech is drowned by noise', hRt: 'The room echoes', hWait: 'Talk as usual for a while',
   sGood: 'A good listening environment for hearing aid users.', sOk: 'It works, but listening takes effort.', sHard: 'Hard to follow speech with a hearing aid.', sVhard: 'Very hard to follow speech with a hearing aid.', sWait: 'Then we can measure how clearly speech stands out from the background.',
+  fSharp: 'Sharp sounds', stNoneSharp: 'None', stOnce: 'One-off', stSometimes: 'Sometimes', stRecurring: 'Recurring', countN: '{n}', hSharp: 'Recurring sharp sounds',
+  t_sharp: 'Sharp sounds keep coming back (such as cutlery on porcelain or rustling plastic). Hearing aids make them extra harsh. Use a tablecloth or placemats, felt pads under chairs, and softer materials.', s_sharp: 'Soften sharp sounds: tablecloth, felt pads, softer materials.',
   fNoise: 'Background noise', fSnr: 'Speech above noise', fRt: 'Echo', fRtLong: 'Echo (reverberation time)',
   stGood: 'Good', stOk: 'Okay', stBad: 'Poor', stWait: 'Waiting', stNone: '–',
   clapBtn: 'Clap', clapNow: 'Clap once now, loudly', clapOk: 'Echo measured from the clap.', clapQuiet: 'The clap was not clear enough. Try again, a bit louder.', clapNoDecay: 'Could not measure the echo. Try again when it is quieter.', clapNone: 'No clap heard. Try again.',
@@ -1092,13 +1122,13 @@ function renderRoom() {
   if (!r) {
     head.textContent = t(envLive ? 'listening' : 'idleHead'); sub.textContent = t(envLive ? 'listeningSub' : 'idleSub');
     $('rNum').textContent = '–'; arc.style.strokeDashoffset = ARC; $('rTodo').classList.add('hide');
-    ['fNoise', 'fSnr', 'fRt'].forEach(id => setFact(id, null, '', ''));
+    ['fNoise', 'fSnr', 'fSharp', 'fRt'].forEach(id => setFact(id, null, '', ''));
     return;
   }
   const col = r.total >= 80 ? 'var(--blue)' : r.total >= 60 ? 'var(--amber)' : 'var(--red)';
   $('rNum').textContent = r.total; $('rNum').style.color = col;
   arc.style.stroke = col; arc.style.strokeDashoffset = ARC * (1 - r.total / 100);
-  const hk = { good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', wait: 'hWait' }[r.headline];
+  const hk = { good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', sharp: 'hSharp', wait: 'hWait' }[r.headline];
   head.textContent = t(hk);
   sub.textContent = clapMsg ? t(clapMsg) : r.headline === 'wait' ? t('sWait') : t({ good: 'sGood', ok: 'sOk', hard: 'sHard', vhard: 'sVhard' }[r.grade]);
   const tips = r.headline === 'good' ? ['allGood'] : r.tips.slice(0, 1);
@@ -1106,6 +1136,9 @@ function renderRoom() {
   const part = k => (r.parts.find(p => p.key === k) || {}).v;
   setFact('fNoise', part('noise'), `${Math.round(s.noiseA)} dB(A)`);
   setFact('fSnr', s.snr == null ? null : part('snr'), s.snr == null ? '' : `${s.snr > 0 ? '+' : ''}${Math.round(s.snr)} dB`, s.snr == null ? 'stWait' : null);
+  const sh = s.sharp || { total: 0, last60: 0 };
+  const shSt = sh.total === 0 ? 'stNoneSharp' : sh.last60 >= 3 ? 'stRecurring' : sh.last60 >= 1 ? 'stSometimes' : 'stOnce';
+  setFact('fSharp', sh.last60 >= 3 ? 20 : sh.last60 >= 1 ? 60 : 100, sh.total ? t('countN', { n: sh.total }) : '', shSt);
   setFact('fRt', s.rt == null ? null : part('rt'), s.rt == null ? '' : `${num(s.rt, 1)} s${s.rtSource === 'blind' ? '?' : ''}`);
 }
 function setFact(id, v, val, forced) {
@@ -1122,6 +1155,7 @@ $('eStart').onclick = async () => {
   const fs = ctx.sampleRate, srcN = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(2048, 1, 1), mute = ctx.createGain();
   mute.gain.value = 0;
   const an = new RoomAnalyzer(fs); an.maxBlocks = 600;
+  an.onSharp = () => { const el = $('fSharp'); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700); };
   sp.onaudioprocess = ev => {
     const inp = ev.inputBuffer.getChannelData(0), k = 10 ** ((S.cal - 100) / 20), x = new Float32Array(inp.length);
     for (let i = 0; i < x.length; i++) x[i] = inp[i] * k;

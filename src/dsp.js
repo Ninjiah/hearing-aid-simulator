@@ -244,7 +244,7 @@ class RoomAnalyzer {
     this.bp = new Float64Array(this.layout.bands.length);
     this.maxBlocks = Infinity; this.reset();
   }
-  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.clap = null; this.clapWatch = null; }
+  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.clap = null; this.clapWatch = null; this.frames = 0; this.hfBg = null; this.hfHist = []; this.sharp = []; this.lastSharp = -1e9; this.onSharp = null; }
   push(x) { // x: calibrated internal units
     const { N, hop } = this;
     for (let i = 0; i < x.length; i++) {
@@ -260,6 +260,7 @@ class RoomAnalyzer {
     let tot = 0, totA = 0;
     layout.bands.forEach((b, j) => { if (b.fc < 100) return; tot += this.bp[j]; totA += this.bp[j] * 10 ** (b.aw / 10); });
     this.env.push(dbp(tot) + REF);
+    this._sharpFrame();
     if (this.env.length > 3000) this.env.splice(0, this.env.length - 3000);
     if (!this.acc) this.acc = new Float64Array(this.bp.length + 1);
     for (let j = 0; j < this.bp.length; j++) this.acc[j] += this.bp[j];
@@ -291,6 +292,27 @@ class RoomAnalyzer {
   noiseLevel(phase) {
     const b = this.blocks.filter(x => !phase || x.phase === phase).map(x => x.la);
     return b.length ? pct(b, phase === 'quiet' ? 0.5 : 0.1) : 30;
+  }
+  // sharp sounds: sudden, loud, high-frequency (2-8 kHz) events such as metal on porcelain or rustling plastic
+  _sharpFrame() {
+    this.frames++;
+    let hf = 0, lf = 0;
+    this.layout.bands.forEach((b, j) => { if (b.fc >= 2000 && b.fc <= 8500) hf += this.bp[j]; else if (b.fc >= 100 && b.fc < 1000) lf += this.bp[j]; });
+    const H = dbp(hf) + REF, L = dbp(lf) + REF, hist = this.hfHist;
+    hist.push(H); if (hist.length > 4) hist.shift();
+    if (this.hfBg == null) this.hfBg = H;
+    const rise = H - Math.min(...hist), ref = this.hfBg;
+    if (H > ref + 15 && rise > 10 && H >= 62 && H > L + 6 && this.frames - this.lastSharp > 30) {
+      this.lastSharp = this.frames; this.sharp.push({ t: this.frames * 0.01, lvl: H });
+      if (this.sharp.length > 500) this.sharp.shift();
+      if (this.onSharp) this.onSharp(H);
+    }
+    // slow background: follows downward fast, upward slowly
+    this.hfBg = H < this.hfBg ? 0.9 * this.hfBg + 0.1 * H : 0.995 * this.hfBg + 0.005 * H;
+  }
+  sharpStats() {
+    const now = this.frames * 0.01, last60 = this.sharp.filter(e => now - e.t <= 60).length;
+    return { total: this.sharp.length, last60, minutes: now / 60 };
   }
   blindRT() {
     const e = this.env, nz = pct(e, 0.1), rts = [];
@@ -346,7 +368,7 @@ class RoomAnalyzer {
       };
       sii = calc(true); siiUn = calc(false);
     }
-    return { mode: quiet.length >= 20 ? 'guided' : 'blind', noiseA, speechA, snr, rt, rtSource: this.clap && this.clap.ok ? 'clap' : 'blind', sii, siiUn, seconds: B.length / 10 };
+    return { mode: quiet.length >= 20 ? 'guided' : 'blind', noiseA, speechA, snr, rt, rtSource: this.clap && this.clap.ok ? 'clap' : 'blind', sii, siiUn, seconds: B.length / 10, sharp: this.sharpStats() };
   }
 }
 const psub = (a, b) => (a - b < 0.5 ? b - 7 : dbp(10 ** (a / 10) - 10 ** (b / 10)));
@@ -359,6 +381,7 @@ function scoreRoom(s) {
   const parts = [];
   parts.push({ key: 'noise', w: 0.3, v: lerpTab([30, 35, 45, 55, 60], [100, 85, 50, 10, 0], s.noiseA) });
   if (s.snr != null) parts.push({ key: 'snr', w: 0.45, v: lerpTab([-5, 0, 5, 10, 15, 20], [0, 10, 35, 65, 90, 100], s.snr) });
+  if (s.sharp && s.sharp.minutes > 0.25) parts.push({ key: 'sharp', w: 0.15, v: lerpTab([0, 1, 3, 6], [100, 80, 45, 10], s.sharp.last60) });
   if (s.rt != null) parts.push({ key: 'rt', w: 0.25, v: lerpTab([0.3, 0.4, 0.6, 0.8, 1.2, 1.6], [100, 90, 70, 45, 15, 0], s.rt) });
   const W = parts.reduce((a, p) => a + p.w, 0), total = Math.round(parts.reduce((a, p) => a + p.w * p.v, 0) / W);
   const grade = total >= 80 ? 'good' : total >= 60 ? 'ok' : total >= 40 ? 'hard' : 'vhard';
@@ -367,6 +390,7 @@ function scoreRoom(s) {
   if (s.snr != null && by('snr') < 90) tips.push({ p: 100 - by('snr'), k: 'closer' }, { p: 90 - by('snr'), k: 'remote' }, { p: 70 - by('snr'), k: 'oneAtATime' });
   if (by('noise') < 85) tips.push({ p: 95 - by('noise'), k: 'lowerNoise' }, { p: 60 - by('noise'), k: 'seatAway' });
   if (s.rt != null && by('rt') < 85) tips.push({ p: 92 - by('rt'), k: 'echo' });
+  if (by('sharp') != null && by('sharp') < 85) tips.push({ p: 90 - by('sharp'), k: 'sharp' });
   if (s.snr == null) tips.push({ p: 50, k: 'noSpeech' });
   if (!tips.length) tips.push({ p: 1, k: 'allGood' });
   tips.sort((a, b) => b.p - a.p);
