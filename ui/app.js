@@ -181,6 +181,7 @@ function renderRoom() {
   const on = room.running, r = room.result, g = on && gstep && GSTEP[gstep.step];
   $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('stop', on);
   $('rPulse').classList.toggle('on', on); $('eListen').disabled = !on; $('eListen').setAttribute('aria-pressed', room.listening);
+  $('lMode').classList.toggle('hide', !room.listening); $('lMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === room.listenMode));
   $('rFacts').classList.toggle('hide', !!g || (!on && !r)); $('eClap').disabled = !on;
   $('rStep').classList.toggle('hide', !g); $('eSkip').classList.toggle('hide', !g);
   $('eClap').classList.toggle('ping', on && !g && !!r && r.values.rtSource !== 'clap');
@@ -232,6 +233,7 @@ $('eListen').onclick = () => {
   showNote(on ? (bt ? 'listenOnBt' : 'listenOn') : 'listenOff', bt ? 8000 : 5000);
 };
 room.on('listen', renderRoom);
+$('lMode').querySelectorAll('button').forEach(b => b.onclick = () => { const m = room.setListenMode(b.dataset.m); showNote(m === 'aid' ? 'lmAidOn' : 'lmChildOn', 6000); });
 $('eClap').onclick = async e => {
   e.stopPropagation();
   $('eClap').disabled = true; showNote('clapNow', 0);

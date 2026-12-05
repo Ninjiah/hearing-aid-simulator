@@ -16,6 +16,7 @@
   }
 
   // ---------- shared audio context, output chain, calibration ----------
+  const AID_TRIM = 0.1; // -20 dB: hearing aid output is ~20 dB louder than what the child perceives
   const store = { get(k, d) { try { const v = localStorage.getItem('hs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('hs_' + k, JSON.stringify(v)); } catch (e) {} } };
   const audio = { ctx: null, master: null, cal: store.get('cal', 115) };
   function ensureCtx() {
@@ -145,7 +146,9 @@
         an.push(x);
         const L = this._listen; if (!L) return null;
         if (!L.ha) { L.ha = makeHearingAid(fs, L.hl, { rule: L.rule }); L.hs = makeHearingLoss(fs, L.hl); }
-        return L.hs.process(L.ha.process(x)); // perceived through the hearing aid
+        const y = L.ha.process(x);
+        if (L.mode === 'aid') { for (let i = 0; i < y.length; i++) y[i] *= AID_TRIM; return y; } // hearing aid output, level-matched
+        return L.hs.process(y); // perceived: hearing aid output through the simulated hearing loss
       }, audio.master);
       let wake = null; try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
       const iv = setInterval(() => this._tick(), 1000);
@@ -157,13 +160,16 @@
     stop() { if (!this._stop) return; this._stop(); this._stop = null; this._keep = null; this._listen = null; this._g = null; this.emit('listen', { on: false }); this._set('idle'); }
     // play the room live as a hearing aid user perceives it (headphones!). Playback goes through the capped output.
     setListen(on, opt = {}) {
-      this._listen = on && this._stop ? { hl: (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice(), rule: opt.rule || store.get('rule', 'dsl') } : null;
+      this._listen = on && this._stop ? { hl: (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice(), rule: opt.rule || store.get('rule', 'dsl'), mode: opt.mode || store.get('listenMode', 'child') } : null;
       if (this._listen && audio.master) audio.master.gain.setTargetAtTime(PLAY * 10 ** ((opt.volumeDb || 0) / 20), audio.ctx.currentTime, 0.03);
       if (this._listen && this._keep) setTimeout(() => this._keep && this._keep.attempt(), 1200);
       this.emit('listen', { on: !!this._listen });
       return !!this._listen;
     }
     get listening() { return !!this._listen; }
+    // 'child' = as the child hears it (hearing aid + hearing loss), 'aid' = the hearing aid's output (about 20 dB quieter than real, to protect normal ears)
+    setListenMode(mode) { mode = mode === 'aid' ? 'aid' : 'child'; store.set('listenMode', mode); if (this._listen) this._listen.mode = mode; this.emit('listen', { on: !!this._listen, mode }); return mode; }
+    get listenMode() { return this._listen ? this._listen.mode : store.get('listenMode', 'child'); }
     // measure echo from one hand clap; resolves {ok, rt} or {ok:false, why:'clapQuiet'|'clapNoDecay'|'clapNone'}
     clap(timeoutMs = 9000) {
       if (!this._stop) return Promise.resolve({ ok: false, why: 'notRunning' });

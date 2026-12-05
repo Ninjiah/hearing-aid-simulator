@@ -142,3 +142,9 @@ body.envmode .lang{margin-left:6px}
 .ilink{background:transparent;color:#fff;border:0;font-weight:400;text-decoration:underline}
 .inext{flex:1;min-height:60px;font-size:20px;border-radius:16px;background:#fff;color:#121821;border:0}
 @media(prefers-reduced-motion:reduce){.fact button.ping{animation:none}}
+
+.lmode{display:flex;margin:10px auto 0;background:rgba(0,0,0,.22);border-radius:99px;padding:3px;width:max-content;max-width:100%}
+.lmode.hide{display:none}
+.lmode button{border:0;background:transparent;color:#fff;font-size:15px;min-height:36px;padding:0 14px;border-radius:99px;font-weight:600;white-space:nowrap}
+.lmode button[aria-pressed=true]{background:#fff;color:#121821}
+@media (max-height:620px){.lmode{margin-top:6px}.lmode button{min-height:30px;font-size:14px}}
