@@ -77,6 +77,7 @@ Events: `status {key, vars}` (keys listed in engine.js, text in i18n.js), `playi
 
 - `HearingEngine.calibration.get() / set(db) / matchReading(analyzer, dBA)`: microphone offset, saved in the browser.
 - `HearingEngine.mic`: after start, `{label, bluetoothInput, bluetoothPresent, switched}`. The engine prefers the built-in mic when a Bluetooth headset is connected; browsers (especially iOS) may ignore that.
+- `HearingEngine.audiograms.list() / save(name, hl, rule) / get(name) / remove(name)`: named audiograms saved in this browser only (localStorage).
 - `HearingEngine.resume()`: unlock audio (call from a tap on iOS).
 - `HearingEngine.dsp`: the raw DSP functions (`scoreRoom`, `RoomAnalyzer`, `makeHearingAid`, `makeHearingLoss`, ...), also usable in Node for tests.
 

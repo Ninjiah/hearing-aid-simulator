@@ -14,7 +14,7 @@
 <title>Ljudmiljö och hörapparat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=272fa2bb">
+<link rel="stylesheet" href="ui/app.css?v=1f8b6139">
 </head>
 <body>
 <nav class="tabbar" aria-label="Sections"><div class="wrap">
@@ -61,6 +61,14 @@
     <p class="small" data-t="hlHelp"></p>
     <div class="fig" id="agfig"><svg id="ag" role="img" data-ta="agAria"></svg></div>
     <div class="legend"><span><i style="background:var(--red)"></i><span data-t="lgThr"></span></span><span><i style="background:var(--blue)"></i><span data-t="lgSound"></span></span><span><i style="background:var(--mute);opacity:.4;height:10px"></i><span data-t="lgNormal"></span></span></div>
+    <details class="agedit" id="agEdit">
+      <summary data-t="agEnter"></summary>
+      <p class="small" data-t="agEnterHelp"></p>
+      <div class="aggrid" id="agGrid"></div>
+      <div class="row" style="margin-top:10px"><input type="text" id="agName" maxlength="40" data-tp="agNamePh" style="flex:1;min-width:160px"><button id="agSave" class="go" data-t="agSave"></button></div>
+      <div class="row" style="margin-top:6px"><span class="small" id="agMsg" aria-live="polite"></span><button id="agDel" class="hide" data-t="agDel"></button></div>
+      <p class="small" data-t="agLocal"></p>
+    </details>
     <label class="small" for="rule" data-t="fitLabel"></label>
     <select id="rule"><option value="dsl" data-t="fitDsl"></option><option value="nal" data-t="fitNal"></option></select>
   </section>
@@ -149,10 +157,10 @@
 
 <!-- engine (no UI) -->
 <script src="engine/dsp.js?v=6c0de986"></script>
-<script src="engine/engine.js?v=fd5e2600"></script>
+<script src="engine/engine.js?v=a4861686"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=dd1ae4a8"></script>
+<script src="ui/i18n.js?v=1ba4d910"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=206a1510"></script>
+<script src="ui/app.js?v=75011e40"></script>
 </body>
 </html>

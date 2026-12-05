@@ -356,6 +356,19 @@
     }
   }
 
-  root.HearingEngine = { VERSION, MODES, mic, Emitter, RoomMonitor, Simulator, calibration, resume, sharpStatus, store,
+  // ---------- saved audiograms (only in this browser) ----------
+  const audiograms = {
+    list: () => store.get('audiograms', []),
+    save(name, hl, rule) {
+      name = String(name || '').trim().slice(0, 40); if (!name) return null;
+      const all = audiograms.list().filter(a => a.name !== name);
+      const item = { name, hl: hl.map(v => Math.max(-10, Math.min(120, Math.round(+v || 0)))), rule: rule || 'dsl', saved: Date.now() };
+      all.push(item); all.sort((x, y) => x.name.localeCompare(y.name)); store.set('audiograms', all); return item;
+    },
+    remove(name) { store.set('audiograms', audiograms.list().filter(a => a.name !== name)); },
+    get: name => audiograms.list().find(a => a.name === name) || null
+  };
+
+  root.HearingEngine = { audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, Simulator, calibration, resume, sharpStatus, store,
     dsp: { AUD_F, tnAt, hlAt, makeBands, prescribe, wdrcGain, scoreRoom, RoomAnalyzer, makeHearingAid, makeHearingLoss } };
 })(typeof window !== 'undefined' ? window : globalThis);

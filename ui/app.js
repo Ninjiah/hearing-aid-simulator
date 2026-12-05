@@ -30,6 +30,7 @@ function drawAg() {
   s += `<g id="vz"></g><polyline points="${AUD_F.map((f, i) => `${lx(f)},${ly(hl[i])}`).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
   AUD_F.forEach((f, i) => s += `<circle data-i="${i}" cx="${lx(f)}" cy="${ly(hl[i])}" r="${narrow ? 10 : 9}" fill="var(--bg)" stroke="var(--red)" stroke-width="3" style="cursor:ns-resize" tabindex="0" role="slider" aria-label="${f} Hz" aria-valuenow="${hl[i]}" aria-valuemin="-10" aria-valuemax="120"/>`);
   ag.innerHTML = s;
+  syncGrid();
 }
 const agRO = new ResizeObserver(drawAg); agRO.observe(ag);
 function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); drawAg(); }
@@ -37,9 +38,35 @@ ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); 
 ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); setHl(drag, YMIN + (e.clientY - r.top - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
 ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
 ag.addEventListener('keydown', e => { const c = e.target.closest('circle'); if (!c) return; const i = +c.dataset.i; if (e.key === 'ArrowDown') { setHl(i, sim.hl[i] + 5); e.preventDefault(); } if (e.key === 'ArrowUp') { setHl(i, sim.hl[i] - 5); e.preventDefault(); } ag.querySelector(`circle[data-i="${i}"]`).focus(); });
-const fillPresets = () => $('preset').innerHTML = `<option value="">${t('presetPick')}</option>` + PRESETS.map((p, i) => `<option value="${i}">${t('pr' + i)}</option>`).join('');
+const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let selSaved = null;
+function fillPresets() {
+  const saved = E.audiograms.list();
+  $('preset').innerHTML = `<option value="">${t('presetPick')}</option>` +
+    (saved.length ? `<optgroup label="${esc(t('agSavedGroup'))}">${saved.map(a => `<option value="s:${esc(a.name)}"${selSaved === a.name ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : '') +
+    `<optgroup label="${esc(t('agPresetGroup'))}">${PRESETS.map((p, i) => `<option value="${i}">${t('pr' + i)}</option>`).join('')}</optgroup>`;
+  $('agDel').classList.toggle('hide', !selSaved);
+}
+// numeric entry, synced with the chart
+$('agGrid').innerHTML = AUD_F.map((f, i) => `<label>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}<input type="number" inputmode="numeric" min="-10" max="120" step="5" data-i="${i}" aria-label="${f} Hz dB HL"></label>`).join('');
+function syncGrid() { $('agGrid').querySelectorAll('input').forEach(inp => { if (document.activeElement !== inp) inp.value = sim.hl[+inp.dataset.i]; }); }
+$('agGrid').addEventListener('input', e => {
+  const inp = e.target; if (inp.value === '' || isNaN(+inp.value)) return;
+  const hl = sim.hl.slice(); hl[+inp.dataset.i] = Math.max(-10, Math.min(120, Math.round(+inp.value))); sim.setAudiogram(hl); drawAg();
+});
+const agMsg = (k, v) => $('agMsg').textContent = t(k, v);
+$('agSave').onclick = () => {
+  const name = $('agName').value.trim(); if (!name) { agMsg('agNeedName'); $('agName').focus(); return; }
+  const it = E.audiograms.save(name, sim.hl, sim.rule); selSaved = it.name; fillPresets(); agMsg('agSaved', { n: it.name });
+};
+$('agDel').onclick = () => { if (!selSaved) return; const n = selSaved; E.audiograms.remove(n); selSaved = null; fillPresets(); agMsg('agDeleted', { n }); };
 L.onChange(fillPresets); L.onChange(drawAg);
-$('preset').onchange = e => { if (e.target.value === '') return; sim.setAudiogram(PRESETS[+e.target.value]); drawAg(); };
+$('preset').onchange = e => {
+  const v = e.target.value; if (v === '') return;
+  if (v.startsWith('s:')) { const a = E.audiograms.get(v.slice(2)); if (!a) return; selSaved = a.name; $('agName').value = a.name; sim.setAudiogram(a.hl); if (a.rule && a.rule !== sim.rule) { sim.setRule(a.rule); $('rule').value = a.rule; } }
+  else { selSaved = null; sim.setAudiogram(PRESETS[+v]); }
+  $('agDel').classList.toggle('hide', !selSaved); drawAg();
+};
 $('rule').value = sim.rule; $('rule').onchange = e => sim.setRule(e.target.value);
 
 function drawViz(cur) {

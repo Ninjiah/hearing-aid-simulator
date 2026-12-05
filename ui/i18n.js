@@ -27,7 +27,8 @@ sv: {
   s_closer: 'Gå närmare den som lyssnar.', s_remote: 'Fråga om en mikrofon som den som pratar bär.', s_oneAtATime: 'En i taget pratar, med ansiktet mot lyssnaren.', s_lowerNoise: 'Stäng dörrar och fönster, och stäng av fläktar och tv.', s_seatAway: 'Sätt lyssnaren långt från fläktar, korridorer och kök.', s_echo: 'Dämpa ekot med mattor, gardiner och textilier.', s_noSpeech: 'Prata som vanligt en stund så mäts talet också.', s_allGood: 'Fortsätt så, och vänd dig mot lyssnaren när du pratar.',
   g_good: 'Bra för hörapparatanvändare', g_ok: 'Okej, men lyssnandet kräver ansträngning', g_hard: 'Svårt', g_vhard: 'Mycket svårt',
   simH1: 'Hör ett rum som en hörapparatanvändare gör', simLede: 'Rita en hörselnedsättning och växla mellan normal hörsel, nedsättningen utan hjälp och nedsättningen med hörapparat. Poängsätt ditt eget rum för tal och få konkreta tips.',
-  hlH: 'Hörselnedsättning', presetAria: 'Förval av audiogram', presetPick: 'Välj en typisk nedsättning…',
+  agEnter: 'Skriv in eget audiogram', agEnterHelp: 'Skriv in värdena (dB HL) från audionomens audiogram. Har öronen olika värden, använd det öra du vill höra, eller det bättre örat.', agNamePh: 'Namn, t.ex. Elsa vänster öra', agSave: 'Spara', agDel: 'Ta bort', agSaved: 'Sparat: {n}', agDeleted: 'Borttaget: {n}', agNeedName: 'Skriv ett namn först.', agLocal: 'Sparas bara i den här webbläsaren på den här enheten. Inget skickas någonstans.', agSavedGroup: 'Sparade', agPresetGroup: 'Typiska nedsättningar',
+  hlH: 'Hörselnedsättning', presetAria: 'Förval av audiogram', presetPick: 'Välj audiogram…',
   hlHelp: 'Dra de röda ringarna så att de stämmer med ett audiogram (båda öronen antas lika). Blått visar ljudet som når örat just nu: blått under den röda linjen hörs, blått ovanför missas.',
   agAria: 'Audiogram', lgThr: 'Hörtröskel', lgSound: 'Ljud vid trumhinnan nu', lgNormal: 'Normal hörsel', agNormal: 'normal', agAxis: 'dB HL (starkare nedåt)',
   fitLabel: 'Hörapparatens inställning', fitDsl: 'Barninställning (som DSL v5, mer förstärkning)', fitNal: 'Vuxeninställning (som NAL, mindre förstärkning)',
@@ -88,7 +89,8 @@ en: {
   s_closer: 'Move closer to the listener.', s_remote: 'Ask about a microphone worn by the talker.', s_oneAtATime: 'One at a time, facing the listener.', s_lowerNoise: 'Close doors and windows, and turn off fans and the TV.', s_seatAway: 'Seat the listener away from fans, corridors and kitchens.', s_echo: 'Soften the echo with rugs, curtains and textiles.', s_noSpeech: 'Talk as usual for a while so speech gets measured too.', s_allGood: 'Keep it up, and face the listener when you talk.',
   g_good: 'Good for hearing aid users', g_ok: 'OK, but listening takes effort', g_hard: 'Difficult', g_vhard: 'Very difficult',
   simH1: 'Hear a room the way a hearing aid user does', simLede: 'Draw a hearing loss, then switch between normal hearing, the loss without help, and the loss with a hearing aid. Score your own room for speech and get concrete tips to make it easier to follow.',
-  hlH: 'Hearing loss', presetAria: 'Audiogram preset', presetPick: 'Choose a typical loss…',
+  agEnter: 'Enter your own audiogram', agEnterHelp: "Type the values (dB HL) from the audiologist's audiogram. If the ears differ, use the ear you want to hear, or the better ear.", agNamePh: 'Name, e.g. Elsa left ear', agSave: 'Save', agDel: 'Delete', agSaved: 'Saved: {n}', agDeleted: 'Deleted: {n}', agNeedName: 'Type a name first.', agLocal: 'Saved only in this browser on this device. Nothing is sent anywhere.', agSavedGroup: 'Saved', agPresetGroup: 'Typical losses',
+  hlH: 'Hearing loss', presetAria: 'Audiogram preset', presetPick: 'Choose an audiogram…',
   hlHelp: 'Drag the red circles to match an audiogram (both ears assumed the same). Blue shows the sound reaching the ear right now: blue below the red line is heard, blue above it is missed.',
   agAria: 'Audiogram editor', lgThr: 'Hearing threshold', lgSound: 'Sound at the eardrum now', lgNormal: 'Normal hearing range', agNormal: 'normal', agAxis: 'dB HL (louder down)',
   fitLabel: 'Hearing aid fitting', fitDsl: 'Child fitting (DSL v5-like, more gain)', fitNal: 'Adult fitting (NAL-like, less gain)',
@@ -135,6 +137,7 @@ window.Lang = function () {
     document.querySelectorAll('[data-t]').forEach(e => e.textContent = L.t(e.dataset.t));
     document.querySelectorAll('[data-th]').forEach(e => e.innerHTML = L.t(e.dataset.th));
     document.querySelectorAll('[data-ta]').forEach(e => e.setAttribute('aria-label', L.t(e.dataset.ta)));
+    document.querySelectorAll('[data-tp]').forEach(e => e.setAttribute('placeholder', L.t(e.dataset.tp)));
     L.fns.forEach(f => f());
   };
   return L;
