@@ -3,7 +3,7 @@
    See docs/ENGINE.md for the API. Requires dsp.js to be loaded first. */
 (function (root) {
   'use strict';
-  const VERSION = '1.4.0';
+  const VERSION = '1.4.1';
   const PLAY = 2.8; // internal units (1.0 = 100 dB SPL) -> playback; 65 dB SPL speech plays near -26 dBFS at volume 0
   const MODES = ['normal', 'unaided', 'aided', 'haout'];
 
@@ -18,7 +18,8 @@
   // ---------- shared audio context, output chain, calibration ----------
   const AID_TRIM = 0.1; // -20 dB: hearing aid output is ~20 dB louder than what the child perceives
   const store = { get(k, d) { try { const v = localStorage.getItem('hs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('hs_' + k, JSON.stringify(v)); } catch (e) {} } };
-  const audio = { ctx: null, master: null, cal: store.get('cal', 115) };
+  const finiteCal = v => (typeof v === 'number' && isFinite(v) && v > 60 && v < 180) ? v : 115;
+  const audio = { ctx: null, master: null, cal: finiteCal(store.get('cal', 115)), lastBlock: 0 };
   function ensureCtx() {
     if (audio.ctx) return audio.ctx;
     const ctx = audio.ctx = new (root.AudioContext || root.webkitAudioContext)();
@@ -28,6 +29,20 @@
     return ctx;
   }
   async function resume() { ensureCtx(); try { await audio.ctx.resume(); } catch (e) {} return audio.ctx; }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // iOS can leave an AudioContext 'interrupted' or 'suspended' for good (after a call, Siri, or another app using
+  // the mic). Then no audio flows and resume() may never settle. Try to resume briefly; otherwise start a new context.
+  async function healthyCtx() {
+    ensureCtx();
+    if (audio.ctx.state !== 'running') { try { await Promise.race([audio.ctx.resume(), sleep(500)]); } catch (e) {} }
+    if (audio.ctx.state !== 'running') {
+      try { if (audio.ctx.state !== 'closed') audio.ctx.close().catch(() => {}); } catch (e) {}
+      audio.ctx = null; audio.master = null; ensureCtx();
+      try { await Promise.race([audio.ctx.resume(), sleep(500)]); } catch (e) {}
+    }
+    return audio.ctx;
+  }
+  try { document.addEventListener('visibilitychange', () => { if (!document.hidden && audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume().catch(() => {}); }); } catch (e) {}
   // Microphone. Prefers the phone/computer's built-in mic when a Bluetooth headset (AirPods etc.) is connected:
   // headset mics are narrowband, sit in the wrong place and switch the headphones to low-quality call mode.
   // Browsers may ignore the choice (iOS sometimes does); `mic` reports what was actually used.
@@ -35,7 +50,7 @@
   const BUILTIN = /iphone|ipad|built-?in|inbyggd|internal|intern|macbook|mikrofon i|microphone array|default/i;
   const mic = { label: '', bluetoothInput: false, bluetoothPresent: false, switched: false };
   async function openMic() {
-    await resume();
+    await healthyCtx();
     const base = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
     let stream = await navigator.mediaDevices.getUserMedia({ audio: base });
     let label = (stream.getAudioTracks()[0] || {}).label || '';
@@ -63,6 +78,7 @@
     let sink = toOutput;
     if (!sink) { sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination); }
     sp.onaudioprocess = ev => {
+      audio.lastBlock = Date.now();
       const inp = ev.inputBuffer.getChannelData(0), k = 10 ** ((audio.cal - 100) / 20), x = new Float32Array(inp.length);
       for (let i = 0; i < x.length; i++) x[i] = inp[i] * k;
       const out = ev.outputBuffer.getChannelData(0);
@@ -100,7 +116,7 @@
   const calibration = {
     get: () => audio.cal,
     DEFAULT: 115,
-    set(db) { audio.cal = db; store.set('cal', db); },
+    set(db) { audio.cal = finiteCal(+db); store.set('cal', audio.cal); },
     // offset vs the uncalibrated default, and when the user last saved a calibration (ms) or null
     get offset() { return audio.cal - 115; },
     get savedAt() { return store.get('calDate', null); },
@@ -169,8 +185,17 @@
       try { stream = await openMic(); } catch (e) { this._set('blocked'); return false; }
       const an = this.analyzer = new RoomAnalyzer(audio.ctx.sampleRate); an.maxBlocks = this.windowSec * 20;
       an.onSharp = level => this.emit('sharp', { level, stats: an.sharpStats() });
-      const fs = audio.ctx.sampleRate;
-      const stopTap = micTap(stream, 2048, x => {
+      this._tapOn(stream);
+      let wake = null; try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+      this._fails = 0; this._lastRevive = 0; audio.lastBlock = Date.now();
+      const iv = setInterval(() => { this._watch(); this._tick(); }, 1000);
+      this._stop = () => { this._tap(); this._keep && this._keep.stop(); clearInterval(iv); try { wake && wake.release(); } catch (e) {} };
+      this.result = null; this.clapRt = null; this._set('live');
+      return true;
+    }
+    _tapOn(stream) {
+      const an = this.analyzer, fs = audio.ctx.sampleRate;
+      const stopTap = this._tap = micTap(stream, 2048, x => {
         an.push(x);
         const L = this._listen; if (!L) return null;
         if (!L.ha) { L.ha = makeHearingAid(fs, L.hl, { rule: L.rule }); L.hs = makeHearingLoss(fs, L.hl); }
@@ -178,12 +203,25 @@
         if (L.mode === 'aid') { for (let i = 0; i < y.length; i++) y[i] *= AID_TRIM; return y; } // hearing aid output, level-matched
         return L.hs.process(y); // perceived: hearing aid output through the simulated hearing loss
       }, audio.master);
-      let wake = null; try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
-      const iv = setInterval(() => this._tick(), 1000);
-      const keep = this._keep = keepBuiltIn(stopTap);
-      this._stop = () => { stopTap(); keep.stop(); clearInterval(iv); try { wake && wake.release(); } catch (e) {} };
-      this.result = null; this.clapRt = null; this._set('live');
-      return true;
+      if (this._keep) this._keep.stop();
+      this._keep = keepBuiltIn(stopTap);
+      const tr = stream.getAudioTracks()[0]; if (tr) tr.addEventListener('ended', () => { if (this._tap === stopTap) audio.lastBlock = 0; });
+    }
+    // watchdog: if no mic audio for 2.5 s, resume the context; if that does not help, rebuild context + mic. Emits state 'stalled' after 3 failed tries.
+    async _watch() {
+      if (!this._stop || this._reviving || Date.now() - audio.lastBlock < 2500) { if (Date.now() - audio.lastBlock < 2500) this._fails = 0; return; }
+      if (Date.now() - this._lastRevive < 4000) return;
+      this._reviving = true; this._lastRevive = Date.now(); this._fails++;
+      try {
+        if (this._fails === 1 && audio.ctx && audio.ctx.state !== 'closed') { await Promise.race([audio.ctx.resume(), sleep(500)]); }
+        else {
+          this._tap(); try { if (audio.ctx.state !== 'closed') audio.ctx.close().catch(() => {}); } catch (e) {} audio.ctx = null; audio.master = null;
+          const stream = await openMic();
+          if (this._stop) { this._tapOn(stream); if (this._listen) this._listen.ha = null; } else stream.getTracks().forEach(t => t.stop());
+        }
+      } catch (e) {}
+      this._reviving = false;
+      if (this._fails >= 3 && this.state !== 'stalled') this._set('stalled');
     }
     stop() { if (!this._stop) return; this._stop(); this._stop = null; this._keep = null; this._listen = null; this._g = null; this.emit('listen', { on: false }); this._set('idle'); }
     // play the room live as a hearing aid user perceives it (headphones!). Playback goes through the capped output.
@@ -240,6 +278,7 @@
     _tick() {
       if (!this._stop) return;
       const an = this.analyzer, s = an.summary(null, null, this.windowSec * 10);
+      if (this.state === 'stalled' && Date.now() - audio.lastBlock > 2500) return;
       if (s && s.noiseA < 5) { if (this.state !== 'muted') this._set('muted'); return; }
       if (this.state !== 'live') this._set('live');
       if (!s) return;
@@ -424,6 +463,6 @@
     get: name => audiograms.list().find(a => a.name === name) || null
   };
 
-  root.HearingEngine = { audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, LevelMeter, Simulator, calibration, resume, sharpStatus, store,
+  root.HearingEngine = { _audio: audio, audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, LevelMeter, Simulator, calibration, resume, sharpStatus, store,
     dsp: { AUD_F, tnAt, hlAt, makeBands, prescribe, wdrcGain, scoreRoom, RoomAnalyzer, makeHearingAid, makeHearingLoss } };
 })(typeof window !== 'undefined' ? window : globalThis);

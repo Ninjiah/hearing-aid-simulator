@@ -186,8 +186,9 @@ function renderRoom() {
   $('rStep').classList.toggle('hide', !g); $('eSkip').classList.toggle('hide', !g);
   $('eClap').classList.toggle('ping', on && !g && !!r && r.values.rtSource !== 'clap');
   const head = $('rHead'), sub = $('rSub');
-  if (room.state === 'blocked' || room.state === 'muted') {
-    const b = room.state === 'blocked'; head.textContent = t(b ? 'micBlocked' : 'muted'); sub.textContent = t(b ? 'micBlockedSub' : 'mutedSub'); $('rNum').textContent = '–'; return setBg(null);
+  if (room.state === 'blocked' || room.state === 'muted' || room.state === 'stalled') {
+    const k = { blocked: ['micBlocked', 'micBlockedSub'], muted: ['muted', 'mutedSub'], stalled: ['stalledH', 'stalledSub'] }[room.state];
+    head.textContent = t(k[0]); sub.textContent = t(k[1]); $('rNum').textContent = '–'; return setBg(null);
   }
   if (g) { // guided step: big countdown, one instruction
     setBg(null);
