@@ -1,11 +1,25 @@
 """Builds dist/standalone.html: the main app as ONE self-contained file (engine, interface, CSS and example
 scenes inlined). Used for the Claude preview and for offline use. The hosted site (GitHub Pages) uses the
 separate files directly and needs no build."""
-import base64, json, re, os
+import base64, json, re, os, hashlib
+# 1) cache-busting: stamp ?v=<content hash> on every local script/stylesheet in the hosted pages,
+#    so phones never mix a new page with old cached JS/CSS (GitHub Pages caches files for 10 minutes)
+def stamp(page):
+    base = os.path.dirname(page)
+    html = open(page, encoding='utf-8').read()
+    def rep(m):
+        attr, path = m.group(1), m.group(2)
+        f = os.path.normpath(os.path.join(base, path))
+        h = hashlib.sha1(open(f, 'rb').read()).hexdigest()[:8]
+        return f'{attr}="{path}?v={h}"'
+    html = re.sub(r'(src|href)="((?:\.\./)?(?:engine|ui)/[^"?]+)(?:\?v=[0-9a-f]+)?"', rep, html)
+    open(page, 'w', encoding='utf-8').write(html)
+for page in ('index.html', 'room/index.html'):
+    stamp(page)
 src = open('index.html', encoding='utf-8').read()
-src = src.replace('<link rel="stylesheet" href="ui/app.css">', '<style>\n' + open('ui/app.css', encoding='utf-8').read() + '</style>')
+src = re.sub(r'<link rel="stylesheet" href="ui/app.css[^"]*">', lambda m: '<style>\n' + open('ui/app.css', encoding='utf-8').read() + '</style>', src)
 def inline(m):
-    path = m.group(1); code = open(path, encoding='utf-8').read()
+    path = m.group(1).split('?')[0]; code = open(path, encoding='utf-8').read()
     if path == 'ui/scenes.js':
         names = re.findall(r"url: '(scenes/[^']+)'", code)
         mp3 = [base64.b64encode(open(n, 'rb').read()).decode() for n in names]
