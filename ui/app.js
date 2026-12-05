@@ -33,7 +33,7 @@ function drawAg() {
   syncGrid();
 }
 const agRO = new ResizeObserver(drawAg); agRO.observe(ag);
-function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); drawAg(); }
+function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); setProfile(null); drawAg(); }
 ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; drag = +c.dataset.i; ag.setPointerCapture(e.pointerId); e.preventDefault(); });
 ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); setHl(drag, YMIN + (e.clientY - r.top - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
 ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
@@ -52,17 +52,18 @@ $('agGrid').innerHTML = AUD_F.map((f, i) => `<label>${f >= 1000 ? f / 1000 + ' k
 function syncGrid() { $('agGrid').querySelectorAll('input').forEach(inp => { if (document.activeElement !== inp) inp.value = sim.hl[+inp.dataset.i]; }); }
 $('agGrid').addEventListener('input', e => {
   const inp = e.target; if (inp.value === '' || isNaN(+inp.value)) return;
-  const hl = sim.hl.slice(); hl[+inp.dataset.i] = Math.max(-10, Math.min(120, Math.round(+inp.value))); sim.setAudiogram(hl); drawAg();
+  const hl = sim.hl.slice(); hl[+inp.dataset.i] = Math.max(-10, Math.min(120, Math.round(+inp.value))); sim.setAudiogram(hl); setProfile(null); drawAg();
 });
 const agMsg = (k, v) => $('agMsg').textContent = t(k, v);
 $('agSave').onclick = () => {
   const name = $('agName').value.trim(); if (!name) { agMsg('agNeedName'); $('agName').focus(); return; }
-  const it = E.audiograms.save(name, sim.hl, sim.rule); selSaved = it.name; fillPresets(); agMsg('agSaved', { n: it.name });
+  const it = E.audiograms.save(name, sim.hl, sim.rule); selSaved = it.name; setProfile('s:' + it.name); fillPresets(); agMsg('agSaved', { n: it.name });
 };
 $('agDel').onclick = () => { if (!selSaved) return; const n = selSaved; E.audiograms.remove(n); selSaved = null; fillPresets(); agMsg('agDeleted', { n }); };
 L.onChange(fillPresets); L.onChange(drawAg);
 $('preset').onchange = e => {
   const v = e.target.value; if (v === '') return;
+  setProfile(v.startsWith('s:') ? v : 'p:' + v);
   if (v.startsWith('s:')) { const a = E.audiograms.get(v.slice(2)); if (!a) return; selSaved = a.name; $('agName').value = a.name; sim.setAudiogram(a.hl); if (a.rule && a.rule !== sim.rule) { sim.setRule(a.rule); $('rule').value = a.rule; } }
   else { selSaved = null; sim.setAudiogram(PRESETS[+v]); }
   $('agDel').classList.toggle('hide', !selSaved); drawAg();
@@ -166,7 +167,7 @@ sim.on('fitting', e => fitTable(e.rows)); L.onChange(() => fitTable(lastFit || s
 // ================= ROOM TAB =================
 // note: a short message shown in place of the tip for a few seconds (clap result, headphones, row explanation)
 let note = null, noteT = null, gstep = null, mleft = 0;
-const noteOr = def => room.measuring && mleft ? t(room.measuring + 'Now', { n: mleft }) : note ? t(note) : def;
+const noteOr = def => room.measuring && mleft ? t(room.measuring + 'Now', { n: mleft }) : note ? t(note, { p: profileName() }) : def;
 function showNote(key, ms = 6000) { note = key; clearTimeout(noteT); renderRoom(); if (ms) noteT = setTimeout(() => { note = null; renderRoom(); }, ms); }
 const DOTS = { good: '#fff', ok: '#ffd27a', bad: '#ff9aa8' };
 function setFact(id, v, val, forced) {
@@ -268,6 +269,49 @@ $('helpBtn').onclick = openIntro;
 $('intro').addEventListener('keydown', e => { if (e.key === 'Escape') closeIntro(); if (e.key === 'ArrowRight') $('iNext').click(); if (e.key === 'ArrowLeft') cards.scrollTo({ left: Math.max(0, cardIdx() - 1) * cards.clientWidth, behavior: 'smooth' }); });
 L.onChange(introUi);
 
+// ================= HEARING PROFILE (shared by both tabs) =================
+// stored as 'profile': 's:<saved name>' | 'p:<preset index>' | null (own/edited audiogram); the audiogram itself is sim.hl
+function setProfile(id) { E.store.set('profile', id); renderProfile(); }
+function degree(hl) { const i = f => hl[AUD_F.indexOf(f)], pta = (i(500) + i(1000) + i(2000) + i(4000)) / 4; return [20, 35, 50, 65, 80, 95].filter(x => pta >= x).length; }
+function profileName() {
+  const id = E.store.get('profile', 'p:0');
+  if (id && id.startsWith('s:') && E.audiograms.get(id.slice(2))) return id.slice(2) + ' · ' + t('dg' + degree(sim.hl));
+  if (id && id.startsWith('p:') && PRESETS[+id.slice(2)] && PRESETS[+id.slice(2)].join() === sim.hl.join()) return t('ps' + id.slice(2)) + ' · ' + t('dg' + degree(sim.hl));
+  return t('profCustom') + ' · ' + t('dg' + degree(sim.hl));
+}
+function renderProfile() {
+  const n = profileName(), id = E.store.get('profile', 'p:0'), dg = t('dg' + degree(sim.hl));
+  // chip: short label (saved name, or the degree for examples, or 'Own'); full label in aria and notes
+  $('profLbl').textContent = id && id.startsWith('s:') && E.audiograms.get(id.slice(2)) ? id.slice(2) : id && id.startsWith('p:') && n === t('ps' + id.slice(2)) + ' · ' + dg ? dg[0].toUpperCase() + dg.slice(1) : t('profCustomShort') + ' · ' + dg; $('profChip').setAttribute('aria-label', t('profChipAria', { p: n }));
+  if ($('prof').classList.contains('hide')) return;
+  const saved = E.audiograms.list();
+  $('profSavedH').classList.toggle('hide', !saved.length);
+  $('profSaved').innerHTML = saved.map(a => `<button data-id="s:${esc(a.name)}" aria-current="${id === 's:' + a.name}">${esc(a.name)}<small>${t('dg' + degree(a.hl))}</small></button>`).join('');
+  $('profPresets').innerHTML = PRESETS.map((p, i) => `<button data-id="p:${i}" aria-current="${id === 'p:' + i && p.join() === sim.hl.join()}">${t('ps' + i)}<small>${t('dg' + degree(p))}</small></button>`).join('');
+}
+function useProfile(id) {
+  if (id.startsWith('s:')) { const a = E.audiograms.get(id.slice(2)); if (!a) return; sim.setAudiogram(a.hl); if (a.rule) { sim.setRule(a.rule); $('rule').value = a.rule; } selSaved = a.name; $('agName').value = a.name; }
+  else { sim.setAudiogram(PRESETS[+id.slice(2)]); selSaved = null; }
+  setProfile(id); fillPresets();
+  if (room.listening) room.setListen(true, { audiogram: sim.hl, rule: sim.rule, mode: room.listenMode }); // hear the new profile right away
+}
+function openProf() {
+  $('prof').classList.remove('hide'); $('profNew').open = false; $('profMsg').textContent = '';
+  $('profGrid').innerHTML = AUD_F.map((f, i) => `<label>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}<input type="number" inputmode="numeric" min="-10" max="120" step="5" data-i="${i}" value="${sim.hl[i]}" aria-label="${f} Hz dB HL"></label>`).join('');
+  renderProfile(); $('profClose').focus();
+}
+function closeProf() { $('prof').classList.add('hide'); $('profChip').focus(); }
+$('profChip').onclick = openProf; $('profClose').onclick = closeProf;
+$('prof').addEventListener('click', e => { if (e.target === $('prof')) return closeProf(); const b = e.target.closest('.plist button'); if (b) { useProfile(b.dataset.id); closeProf(); showNote('profUsing', 4000); } });
+$('prof').addEventListener('keydown', e => { if (e.key === 'Escape') closeProf(); });
+$('profSim').onclick = () => $('prof').classList.add('hide');
+$('profSaveBtn').onclick = () => {
+  const name = $('profName').value.trim(); if (!name) { $('profMsg').textContent = t('agNeedName'); $('profName').focus(); return; }
+  const hl = [...$('profGrid').querySelectorAll('input')].map(inp => Math.max(-10, Math.min(120, Math.round(+inp.value || 0))));
+  const it = E.audiograms.save(name, hl, sim.rule); useProfile('s:' + it.name); closeProf(); showNote('profUsing', 4000);
+};
+L.onChange(renderProfile);
+
 // ================= CALIBRATION PAGE =================
 const meter = new E.LevelMeter({ avgSec: 2 });
 let calOrig = null, calMsg = null;
@@ -295,6 +339,7 @@ $('iCal').onclick = () => { afterIntro = null; closeIntro(); };
 
 // ================= TABS =================
 function showTab() {
+  renderProfile();
   const calPage = location.hash === '#calibrate';
   $('t-cal').classList.toggle('hide', !calPage);
   if (calPage) {

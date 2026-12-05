@@ -15,7 +15,7 @@
 <title>Ljudmiljö och hörapparat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=d68eae9a">
+<link rel="stylesheet" href="ui/app.css?v=79783d07">
 </head>
 <body>
 <nav class="tabbar" aria-label="Sections"><div class="wrap">
@@ -33,7 +33,7 @@
     <h2 class="rhead" id="rHead"></h2>
     <p class="rsub" id="rSub"></p>
     <button class="skip hide" id="eSkip" data-t="gSkip"></button>
-    <div class="lmode hide" id="lMode" role="group" data-ta="lModeAria"><button data-m="child" data-t="lmChild"></button><button data-m="aid" data-t="lmAid"></button></div>
+    <div class="lrow"><button class="pchip" id="profChip" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.6 1.4"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.4 2.4"/></svg><span id="profLbl"></span><i aria-hidden="true">▾</i></button><div class="lmode hide" id="lMode" role="group" data-ta="lModeAria"><button data-m="child" data-t="lmChild"></button><button data-m="aid" data-t="lmAid"></button></div></div>
   </div>
   <div class="facts hide" id="rFacts">
     <div class="fact" id="fNoise" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 15c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/></svg></i><span class="nm"><span data-t="fNoise"></span> <button id="eQuiet" data-t="quietBtn"></button></span><span class="st"></span><span class="vl"></span></div>
@@ -48,6 +48,21 @@
 </main>
 <details class="about" id="t-env-about"><summary data-t="aboutSum"></summary><p data-t="aboutTxt"></p><p><a href="#calibrate" data-t="calLink"></a></p></details>
 
+<div id="prof" class="sheet hide" role="dialog" aria-modal="true" aria-labelledby="profH">
+  <div class="sheetbox">
+    <div class="sheethead"><h2 id="profH" data-t="profH"></h2><button id="profClose" class="sheetx" data-ta="close">✕</button></div>
+    <p class="sheetp" data-t="profP"></p>
+    <h3 data-t="agSavedGroup" id="profSavedH"></h3><div class="plist" id="profSaved"></div>
+    <h3 data-t="agPresetGroup"></h3><div class="plist" id="profPresets"></div>
+    <details id="profNew"><summary data-t="profNewSum"></summary>
+      <p class="sheetp" data-t="agEnterHelp"></p>
+      <div class="aggrid" id="profGrid"></div>
+      <div class="profsave"><input id="profName" data-tp="agNamePh" maxlength="40"><button id="profSaveBtn" class="go" data-t="profSaveUse"></button></div>
+      <p class="sheetp" id="profMsg" aria-live="polite"></p>
+    </details>
+    <p class="sheetp"><a href="#simulate" id="profSim" data-t="profSimLink"></a></p>
+  </div>
+</div>
 <div id="intro" class="intro hide" role="dialog" aria-modal="true" aria-labelledby="i1h">
   <div class="icards" id="icards">
     <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="22" y="78" width="76" height="8" rx="4"/><rect x="44" y="30" width="32" height="50" rx="6"/><circle cx="60" cy="72" r="2.5" fill="currentColor"/><path d="M84 40a14 14 0 0 1 0 20M92 34a22 22 0 0 1 0 32"/></svg><h2 id="i1h" data-t="intro1H"></h2><p data-t="intro1P"></p></section>
@@ -204,8 +219,8 @@
 <script src="engine/dsp.js?v=81390b03"></script>
 <script src="engine/engine.js?v=46f1bff9"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=b132a2b5"></script>
+<script src="ui/i18n.js?v=6ce9b6b5"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=7e59358b"></script>
+<script src="ui/app.js?v=48fffc6a"></script>
 </body>
 </html>

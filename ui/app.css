@@ -168,3 +168,26 @@ body.envmode .lang{margin-left:6px}
 .fact .nm button{flex:none;margin-left:6px;padding:2px 9px}
 @media (max-width:380px){.fact{gap:6px;padding:0 8px}.fact .vl{min-width:44px;font-size:12px}.fact .nm button{padding:2px 7px}}
 @media (max-width:380px){.roomlisten{font-size:15px;gap:6px;padding:0 6px}.roomlisten svg{width:22px;height:22px}}
+
+/* hearing profile chip + sheet */
+.lrow{display:flex;gap:8px;justify-content:center;align-items:center;margin:10px auto 0;max-width:100%;flex-wrap:nowrap}
+.lrow .lmode{margin:0;flex:none}
+.pchip{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 8px;border-radius:99px;border:1.5px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:600;min-width:0;max-width:100%}
+.pchip svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pchip i{font-style:normal;font-size:12px;opacity:.8}
+@media (max-height:620px){.lrow{margin-top:6px}.pchip{min-height:30px;font-size:14px}}
+.sheet{position:fixed;inset:0;z-index:25;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet.hide{display:none}
+.sheetbox{background:#fff;color:#121821;width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.sheethead{display:flex;justify-content:space-between;align-items:center}.sheethead h2{margin:0;font-size:22px}
+.sheetx{border:0;background:#eef1f5;color:#121821;border-radius:99px;width:40px;height:40px;font-size:18px;padding:0}
+.sheetbox h3{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#5b6573;margin:16px 0 6px}
+.sheetp{color:#4a5260;font-size:15px;margin:8px 0}
+.plist{display:grid;gap:6px}
+.plist button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%;min-height:48px;padding:8px 14px;border-radius:12px;border:1.5px solid #dde2ea;background:#fff;color:#121821;font-size:16px;font-weight:600}
+.plist button small{font-weight:400;color:#5b6573;font-size:14px;white-space:nowrap}
+.plist button[aria-current=true]{border-color:#1f56c4;background:#eaf1ff}
+.plist button[aria-current=true]::after{content:"✓";color:#1f56c4;font-weight:800}
+.sheetbox details{margin-top:16px}.sheetbox summary{font-weight:700;font-size:16px;cursor:pointer;min-height:40px;display:flex;align-items:center}
+.profsave{display:flex;gap:8px;margin-top:10px}.profsave input{flex:1;min-width:0}
