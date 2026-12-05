@@ -3,7 +3,7 @@
    See docs/ENGINE.md for the API. Requires dsp.js to be loaded first. */
 (function (root) {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const PLAY = 2.8; // internal units (1.0 = 100 dB SPL) -> playback; 65 dB SPL speech plays near -26 dBFS at volume 0
   const MODES = ['normal', 'unaided', 'aided', 'haout'];
 
@@ -27,9 +27,34 @@
     return ctx;
   }
   async function resume() { ensureCtx(); try { await audio.ctx.resume(); } catch (e) {} return audio.ctx; }
+  // Microphone. Prefers the phone/computer's built-in mic when a Bluetooth headset (AirPods etc.) is connected:
+  // headset mics are narrowband, sit in the wrong place and switch the headphones to low-quality call mode.
+  // Browsers may ignore the choice (iOS sometimes does); `mic` reports what was actually used.
+  const BT = /airpods|bluetooth|beats|buds|headset|hands-?free|bose|sony|jabra|wh-|wf-|sennheiser|jbl|bt\b/i;
+  const BUILTIN = /iphone|ipad|built-?in|inbyggd|internal|intern|macbook|mikrofon i|microphone array|default/i;
+  const mic = { label: '', bluetoothInput: false, bluetoothPresent: false, switched: false };
   async function openMic() {
     await resume();
-    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const base = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    let stream = await navigator.mediaDevices.getUserMedia({ audio: base });
+    let label = (stream.getAudioTracks()[0] || {}).label || '';
+    let devs = [];
+    try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) {}
+    mic.bluetoothPresent = BT.test(label) || devs.some(d => BT.test(d.label));
+    mic.switched = false;
+    if (BT.test(label)) {
+      const alt = devs.find(d => d.label && !BT.test(d.label) && BUILTIN.test(d.label)) || devs.find(d => d.label && !BT.test(d.label));
+      if (alt) {
+        try {
+          const s2 = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ deviceId: { exact: alt.deviceId } }, base) });
+          const l2 = (s2.getAudioTracks()[0] || {}).label || '';
+          if (!BT.test(l2)) { stream.getTracks().forEach(t => t.stop()); stream = s2; label = l2; mic.switched = true; }
+          else s2.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+      }
+    }
+    mic.label = label; mic.bluetoothInput = BT.test(label);
+    return stream;
   }
   // runs fn(calibratedBlock) for every mic block; returns a stop() function
   function micTap(stream, size, fn, toOutput) {
@@ -304,6 +329,6 @@
     }
   }
 
-  root.HearingEngine = { VERSION, MODES, Emitter, RoomMonitor, Simulator, calibration, resume, sharpStatus, store,
+  root.HearingEngine = { VERSION, MODES, mic, Emitter, RoomMonitor, Simulator, calibration, resume, sharpStatus, store,
     dsp: { AUD_F, tnAt, hlAt, makeBands, prescribe, wdrcGain, scoreRoom, RoomAnalyzer, makeHearingAid, makeHearingLoss } };
 })(typeof window !== 'undefined' ? window : globalThis);

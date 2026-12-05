@@ -171,11 +171,15 @@ function renderRoom() {
 }
 room.on('state', renderRoom); room.on('update', () => { if (clapMsg !== 'clapNow') renderRoom(); }); L.onChange(renderRoom);
 room.on('sharp', () => { const el = $('fSharp'); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700); });
-$('eStart').onclick = () => room.running ? room.stop() : room.start();
+$('eStart').onclick = async () => {
+  if (room.running) return room.stop();
+  if (await room.start() && E.mic.bluetoothInput) { clapMsg = 'micBt'; renderRoom(); setTimeout(() => { if (clapMsg === 'micBt') { clapMsg = null; renderRoom(); } }, 8000); }
+};
 $('eListen').onclick = () => {
   const on = room.setListen(!room.listening, { audiogram: sim.hl, rule: sim.rule });
-  clapMsg = on ? 'listenOn' : 'listenOff'; renderRoom();
-  clearTimeout($('eListen')._t); $('eListen')._t = setTimeout(() => { if (clapMsg === 'listenOn' || clapMsg === 'listenOff') { clapMsg = null; renderRoom(); } }, 5000);
+  const bt = E.mic.bluetoothPresent || E.mic.bluetoothInput;
+  clapMsg = on ? (bt ? 'listenOnBt' : 'listenOn') : 'listenOff'; renderRoom();
+  clearTimeout($('eListen')._t); $('eListen')._t = setTimeout(() => { if (/^listen/.test(clapMsg || '')) { clapMsg = null; renderRoom(); } }, bt ? 8000 : 5000);
 };
 room.on('listen', renderRoom);
 $('eClap').onclick = async () => {
