@@ -201,6 +201,20 @@ function renderViz(show, r) {
     } else if (r) h += `<text x="${W - 16}" y="56" text-anchor="end" font-size="13" fill="#fff" opacity=".9">${t('vWait')}</text>`;
     for (let d = VLO; d <= VHI; d += 10) h += `<text x="${X(d)}" y="110" text-anchor="middle" font-size="11" fill="#fff" opacity=".75">${d}${d === VHI ? ' dB' : ''}</text>`;
     h += `</svg><div class="vleg"><span>${t('vNoise')} <b>${f0(nz)} dB(A)</b><i id="vsQ"></i></span><span><i id="vsT"></i>${t('vSpeech')} <b>${f0(sp)} dB(A)</b></span></div>`;
+  } else if (vizMode === 'c') {
+    // bars: loudest 100 ms block in each of the last 14 seconds; fog: background noise; dashed line: noise + 15 dB
+    const W = 340, H = 132, Y = d => 8 + (VHI - cl(d)) / (VHI - VLO) * (H - 16), hist = r ? r.history.slice(-140) : [];
+    const bars = []; for (let k = 0; k < 14; k++) { const seg = hist.slice(k * 10, k * 10 + 10); bars.push(seg.length ? Math.max(...seg) : null); }
+    h += `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="rgba(0,0,0,.14)"/>`;
+    const bw = 14, gap = (W - 20 - 14 * bw) / 13;
+    bars.forEach((d, k) => { if (d == null) return; const y = Y(d); h += `<rect x="${10 + k * (bw + gap)}" y="${y}" width="${bw}" height="${H - 8 - y}" rx="7" fill="#fff"/>`; });
+    if (nz != null) {
+      const fy = Y(nz), ph = (Date.now() / 900) % (2 * Math.PI); let d = `M0 ${fy}`;
+      for (let x = 0; x <= W; x += 20) d += ` L${x} ${fy + 4 * Math.sin(x / 34 + ph)}`;
+      h += `<path d="${d} V${H} H0Z" fill="#fff" opacity=".72"/><text x="${W / 2}" y="${Math.min(H - 10, fy + 26)}" text-anchor="middle" font-size="14" font-weight="800" fill="#121821" opacity=".8">${t('vNoise')} ${f0(nz)} dB(A)</text>`;
+      const gy = Y(nz + 15); h += `<line x1="6" y1="${gy}" x2="${W - 6}" y2="${gy}" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - 8}" y="${gy - 5}" text-anchor="end" font-size="11" font-weight="700" fill="#fff">${t('vFogGoal')}</text>`;
+    }
+    h += `</svg><div class="vleg"><span>${t('vNoise')}<i id="vsQ"></i></span><span>${snr == null ? t('vWait') : t('vStick', { n: Math.round(snr) })}</span><span><i id="vsT"></i>${t('vSpeech')}</span></div>`;
   } else {
     const H = 120, top = 22, Y = (x, lo, hi) => top + H - (Math.max(lo, Math.min(hi, x)) - lo) / (hi - lo) * H;
     const col = (cx, val, lo, hi, fill, label, goal) => {
@@ -219,9 +233,9 @@ function renderViz(show, r) {
   el.innerHTML = h; $('vsQ').replaceWith($('eQuiet')); $('vsT').replaceWith($('eTalk'));
   el.setAttribute('aria-label', `${t('vNoise')} ${f0(nz)} dB(A), ${t('vSpeech')} ${f0(sp)} dB(A), ${t('vMargin')} ${snr == null ? '–' : Math.round(snr)} dB`);
 }
-function setViz(m) { vizMode = m === 'b' ? 'b' : 'a'; E.store.set('viz', vizMode); document.querySelectorAll('#vizSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.viz === vizMode)); renderRoom(); }
+function setViz(m) { vizMode = ['a', 'b', 'c'].includes(m) ? m : 'a'; E.store.set('viz', vizMode); document.querySelectorAll('#vizSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.viz === vizMode)); renderRoom(); }
 document.querySelectorAll('#vizSw button').forEach(b => b.onclick = () => setViz(b.dataset.viz));
-$('viz').onclick = () => showNote(vizMode === 'a' ? 'exA' : 'exB', 9000);
+$('viz').onclick = () => showNote('ex' + vizMode.toUpperCase(), 9000);
 $('viz').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('viz').click(); } };
 
 function renderRoom() {

@@ -1,7 +1,7 @@
 /* Service worker (generated from sw.template.js by build.py). Makes the app installable and usable offline.
    Pages: network first, so updates show up as soon as the phone is online. Versioned files (?v=hash): cache first. */
-const CACHE = 'ljudmiljo-17bef51a';
-const ASSETS = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/icon.svg", "ui/app.css?v=b3b1bd83", "engine/dsp.js?v=81390b03", "engine/engine.js?v=20f965dd", "ui/i18n.js?v=87804b3c", "ui/scenes.js?v=520ef7a9", "ui/app.js?v=8c08a4f3"];
+const CACHE = 'ljudmiljo-25ff4d4c';
+const ASSETS = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/icon.svg", "ui/app.css?v=2e3156a5", "engine/dsp.js?v=81390b03", "engine/engine.js?v=20f965dd", "ui/i18n.js?v=238953eb", "ui/scenes.js?v=520ef7a9", "ui/app.js?v=277da345"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
