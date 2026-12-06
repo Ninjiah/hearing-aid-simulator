@@ -244,7 +244,7 @@ class RoomAnalyzer {
     this.bp = new Float64Array(this.layout.bands.length);
     this.maxBlocks = Infinity; this.reset();
   }
-  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.tagged = { quiet: [], talk: [] }; this.clap = null; this.clapWatch = null; this.frames = 0; this.hfBg = null; this.hfHist = []; this.sharp = []; this.lastSharp = -1e9; this.onSharp = null; }
+  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.blockCount = 0; this.tagged = { quiet: [], talk: [] }; this.clap = null; this.clapWatch = null; this.frames = 0; this.hfBg = null; this.hfHist = []; this.sharp = []; this.lastSharp = -1e9; this.onSharp = null; }
   push(x) { // x: calibrated internal units
     const { N, hop } = this;
     for (let i = 0; i < x.length; i++) {
@@ -268,7 +268,7 @@ class RoomAnalyzer {
     if (this.accN === 10) { // 100 ms block
       const lv = Array.from(this.acc, v => dbp(v / 10) + REF);
       const blk = { la: lv.pop(), bands: lv, phase: this.phase };
-      this.blocks.push(blk);
+      this.blocks.push(blk); this.blockCount++;
       const tg = this.tagged[this.phase]; if (tg) { tg.push(blk); if (tg.length > 300) tg.shift(); } // measured phases are kept until re-measured
       if (this.blocks.length > this.maxBlocks) this.blocks.shift();
       this.acc.fill(0); this.accN = 0;

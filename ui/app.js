@@ -202,19 +202,15 @@ function renderViz(show, r) {
     for (let d = VLO; d <= VHI; d += 10) h += `<text x="${X(d)}" y="110" text-anchor="middle" font-size="11" fill="#fff" opacity=".75">${d}${d === VHI ? ' dB' : ''}</text>`;
     h += `</svg><div class="vleg"><span>${t('vNoise')} <b>${f0(nz)} dB(A)</b><i id="vsQ"></i></span><span><i id="vsT"></i>${t('vSpeech')} <b>${f0(sp)} dB(A)</b></span></div>`;
   } else if (vizMode === 'c') {
-    // bars: loudest 100 ms block in each of the last 14 seconds; fog: background noise; dashed line: noise + 15 dB
-    const W = 340, H = 132, Y = d => 8 + (VHI - cl(d)) / (VHI - VLO) * (H - 16), hist = r ? r.history.slice(-140) : [];
-    const bars = []; for (let k = 0; k < 14; k++) { const seg = hist.slice(k * 10, k * 10 + 10); bars.push(seg.length ? Math.max(...seg) : null); }
-    h += `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="rgba(0,0,0,.14)"/>`;
-    const bw = 14, gap = (W - 20 - 14 * bw) / 13;
-    bars.forEach((d, k) => { if (d == null) return; const y = Y(d); h += `<rect x="${10 + k * (bw + gap)}" y="${y}" width="${bw}" height="${H - 8 - y}" rx="7" fill="#fff"/>`; });
-    if (nz != null) {
-      const fy = Y(nz), ph = (Date.now() / 900) % (2 * Math.PI); let d = `M0 ${fy}`;
-      for (let x = 0; x <= W; x += 20) d += ` L${x} ${fy + 4 * Math.sin(x / 34 + ph)}`;
-      h += `<path d="${d} V${H} H0Z" fill="#fff" opacity=".72"/><text x="${W / 2}" y="${Math.min(H - 10, fy + 26)}" text-anchor="middle" font-size="14" font-weight="800" fill="#121821" opacity=".8">${t('vNoise')} ${f0(nz)} dB(A)</text>`;
-      const gy = Y(nz + 15); h += `<line x1="6" y1="${gy}" x2="${W - 6}" y2="${gy}" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - 8}" y="${gy - 5}" text-anchor="end" font-size="11" font-weight="700" fill="#fff">${t('vFogGoal')}</text>`;
+    if (el.dataset.mode !== 'c') {
+      el.innerHTML = `<div class="cbox"><canvas id="fogCv"></canvas><span class="micdot"></span></div><div class="vleg"><span id="vlQ">${t('vNoise')}</span><span id="vzStick"></span><span id="vlT"> ${t('vSpeech')}</span></div>`;
+      el.dataset.mode = 'c';
     }
-    h += `</svg><div class="vleg"><span>${t('vNoise')}<i id="vsQ"></i></span><span>${snr == null ? t('vWait') : t('vStick', { n: Math.round(snr) })}</span><span><i id="vsT"></i>${t('vSpeech')}</span></div>`;
+    $('vlQ').append($('eQuiet')); $('vlT').prepend($('eTalk'));
+    $('vzStick').textContent = snr == null ? (r ? t('vWait') : '') : t('vStick', { n: Math.round(snr) });
+    fog.target = nz; fogStart();
+    el.setAttribute('aria-label', `${t('vNoise')} ${f0(nz)} dB(A), ${t('vMargin')} ${snr == null ? '–' : Math.round(snr)} dB`);
+    return;
   } else {
     const H = 120, top = 22, Y = (x, lo, hi) => top + H - (Math.max(lo, Math.min(hi, x)) - lo) / (hi - lo) * H;
     const col = (cx, val, lo, hi, fill, label, goal) => {
@@ -230,9 +226,58 @@ function renderViz(show, r) {
       col(283, snr, 0, 25, VCOL[vlvl(p.snr)] || '#fff', snr == null ? '' : (snr > 0 ? '+' : '') + Math.round(snr), 15) + `</svg>` +
       `<div class="vcols"><span>${t('vNoise')}<i id="vsQ"></i></span><span>${t('vSpeech')}<i id="vsT"></i></span><span>${t('vMargin')}</span></div>`;
   }
-  el.innerHTML = h; $('vsQ').replaceWith($('eQuiet')); $('vsT').replaceWith($('eTalk'));
+  h = h.replace('<svg', '<div class="cbox"><span class="micdot"></span><svg').replace('</svg>', '</svg></div>');
+  el.dataset.mode = vizMode; el.innerHTML = h; $('vsQ').replaceWith($('eQuiet')); $('vsT').replaceWith($('eTalk'));
   el.setAttribute('aria-label', `${t('vNoise')} ${f0(nz)} dB(A), ${t('vSpeech')} ${f0(sp)} dB(A), ${t('vMargin')} ${snr == null ? '–' : Math.round(snr)} dB`);
 }
+// ----- C: fog animation on a canvas, 60 fps, fed straight from the analyzer's 100 ms blocks -----
+const fog = { raf: 0, pos: null, last: 0, lvl: null, target: null, disp: new Map() };
+function fogStart() { if (!fog.raf) fog.raf = requestAnimationFrame(fogDraw); }
+function fogDraw(now) {
+  fog.raf = 0;
+  const cv = $('fogCv'), an = room.analyzer;
+  if (!cv || !cv.isConnected || vizMode !== 'c' || !room.running || !an) { fog.pos = null; return; }
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) { fog.raf = requestAnimationFrame(fogDraw); return; }
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const B = an.blocks, cnt = an.blockCount, dt = fog.last ? Math.min(100, now - fog.last) : 16; fog.last = now;
+  // smooth clock in blocks: runs at real time, gently pulled toward the data, never ahead of it
+  if (fog.pos == null) fog.pos = cnt; fog.pos += dt / 100; fog.pos += (cnt - 0.6 - fog.pos) * 0.04; if (fog.pos > cnt) fog.pos = cnt;
+  const top = 26, bot = 6, Y = d => top + (VHI - Math.max(VLO, Math.min(VHI, d))) / (VHI - VLO) * (h - top - bot);
+  const BIN = 3, pitch = Math.max(14, w / 21), bw = pitch * 0.6, right = w - 8, cur = fog.pos / BIN, nb = Math.ceil(w / pitch) + 2;
+  const val = g => { const li = B.length - 1 - (cnt - 1 - g); return li >= 0 && li < B.length && g < cnt ? B[li].la : null; };
+  c.fillStyle = '#fff';
+  for (let k = 0; k < nb; k++) {
+    const b = Math.floor(cur) - k; let mx = null;
+    for (let g = b * BIN; g < b * BIN + BIN; g++) { const v = val(g); if (v != null && (mx == null || v > mx)) mx = v; }
+    if (mx == null) continue;
+    const prev = fog.disp.get(b), v = prev == null ? mx : prev + (mx - prev) * 0.22; fog.disp.set(b, v);
+    const x = right - bw - (cur - b - 1) * pitch; if (x < -bw) continue;
+    const y = Y(v), hh = h - bot - y; if (hh <= 0) continue;
+    c.beginPath(); c.roundRect ? c.roundRect(x, y, bw, hh, bw / 2) : c.rect(x, y, bw, hh); c.fill();
+  }
+  for (const key of fog.disp.keys()) if (key < Math.floor(cur) - nb - 2) fog.disp.delete(key);
+  // fog = background noise, eased; falls back to a low percentile of recent blocks before the first result
+  let tgt = fog.target; if (tgt == null && B.length > 10) { const s = B.slice(-50).map(b => b.la).sort((a, b) => a - b); tgt = s[Math.floor(s.length * 0.2)]; }
+  if (tgt != null) {
+    fog.lvl = fog.lvl == null ? tgt : fog.lvl + (tgt - fog.lvl) * 0.04;
+    const fy = Y(fog.lvl), wave = (x, a, p) => fy + a * Math.sin(x / 38 + now / 700 + p) + a * 0.6 * Math.sin(x / 15 - now / 430 + p);
+    for (const [a, p, al] of [[5, 2, 0.28], [4, 0, 0.7]]) {
+      c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 6; x += 6) c.lineTo(x, wave(x, a, p) - (al < 0.5 ? 6 : 0)); c.lineTo(w, h); c.closePath();
+      c.fillStyle = `rgba(255,255,255,${al})`; c.fill();
+    }
+    const font = getComputedStyle(document.body).fontFamily;
+    if (h - fy > 34) { c.fillStyle = 'rgba(18,24,33,.7)'; c.font = `800 15px ${font}`; c.textAlign = 'center'; c.fillText(`${t('vNoise')} ${Math.round(fog.lvl)} dB(A)`, w / 2, Math.min(h - 12, fy + 30)); }
+    const gy = Y(fog.lvl + 15);
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.setLineDash([7, 6]); c.beginPath(); c.moveTo(8, gy); c.lineTo(w - 8, gy); c.stroke(); c.setLineDash([]);
+    c.font = `700 12px ${font}`; const lw = c.measureText(t('vFogGoal')).width + 14;
+    c.fillStyle = 'rgba(0,0,0,.38)'; c.beginPath(); c.roundRect ? c.roundRect(8, gy - 22, lw, 18, 9) : c.rect(8, gy - 22, lw, 18); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(t('vFogGoal'), 15, gy - 9);
+  }
+  fog.raf = requestAnimationFrame(fogDraw);
+}
+L.onChange(() => { $('viz').dataset.mode = ''; });
 function setViz(m) { vizMode = ['a', 'b', 'c'].includes(m) ? m : 'a'; E.store.set('viz', vizMode); document.querySelectorAll('#vizSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.viz === vizMode)); renderRoom(); }
 document.querySelectorAll('#vizSw button').forEach(b => b.onclick = () => setViz(b.dataset.viz));
 $('viz').onclick = () => showNote('ex' + vizMode.toUpperCase(), 9000);
@@ -241,7 +286,9 @@ $('viz').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventD
 function renderRoom() {
   const on = room.running, r = room.result, g = on && gstep && GSTEP[gstep.step];
   $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('stop', on);
-  $('rPulse').classList.toggle('on', on); $('eListen').disabled = !on; $('eListen').setAttribute('aria-pressed', room.listening);
+  $('rPulse').classList.toggle('on', on);
+  const live = on && !['blocked', 'muted', 'stalled'].includes(room.state);
+  document.body.classList.toggle('live', live); document.body.classList.toggle('vizc', vizMode === 'c'); $('eListen').disabled = !on; $('eListen').setAttribute('aria-pressed', room.listening);
   $('lMode').classList.toggle('hide', !room.listening); $('lMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === room.listenMode));
   $('rFacts').classList.toggle('hide', !!g || (!on && !r)); $('eClap').disabled = !on;
   $('rStep').classList.toggle('hide', !g); $('eSkip').classList.toggle('hide', !g);
