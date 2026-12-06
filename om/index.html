@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hörapparat-simulator och ljudmiljö-app – hör rummet som ett barn med hörapparat</title>
+<meta name="description" content="Gratis app som mäter ljudmiljön i förskolan, klassrummet, hemma eller på jobbet och låter dig lyssna live som en person med hörapparat och hörselnedsättning. Inget att installera, inget spelas in.">
+<link rel="canonical" href="https://ninjiah.github.io/hearing-aid-simulator/om/">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#2a3442">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sv_SE">
+<meta property="og:site_name" content="Ljudmiljö och hörapparat">
+<meta property="og:title" content="Hör rummet som ett barn med hörapparat">
+<meta property="og:description" content="Mät ljudmiljön med mobilen och lyssna live som en person med hörselnedsättning. Gratis, för föräldrar, förskolor, skolor och arbetsplatser.">
+<meta property="og:url" content="https://ninjiah.github.io/hearing-aid-simulator/om/">
+<meta property="og:image" content="https://ninjiah.github.io/hearing-aid-simulator/om/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Appen visar att talet drunknar i bakgrundsljudet i ett bullrigt rum">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Ljudmiljö och hörapparat",
+  "alternateName": "Hörapparat-simulator",
+  "url": "https://ninjiah.github.io/hearing-aid-simulator/",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "Webbläsare (iPhone, Android, dator)",
+  "inLanguage": ["sv", "en"],
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "SEK" },
+  "description": "Mäter bakgrundsljud, hur väl talet hörs över bruset, skarpa ljud och eko, och låter dig lyssna live genom en simulerad hörapparat och hörselnedsättning.",
+  "featureList": ["Mätning av ljudmiljö i dB(A)", "Tal över brus (marginal)", "Eko och skarpa ljud", "Live-lyssning som en person med hörapparat", "Eget audiogram", "Lyssningsexempel"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Kostar appen något?", "acceptedAnswer": {"@type": "Answer", "text": "Nej. Appen är gratis och körs direkt i webbläsaren. Du kan lägga den på hemskärmen så fungerar den som en vanlig app."}},
+    {"@type": "Question", "name": "Spelas ljudet in?", "acceptedAnswer": {"@type": "Answer", "text": "Nej. Ljudet analyseras bara i din telefon och sparas eller skickas aldrig någonstans."}},
+    {"@type": "Question", "name": "Är det ett hörseltest?", "acceptedAnswer": {"@type": "Answer", "text": "Nej. Appen testar inte hörseln och ersätter inte audionom eller hörselvård. Den visar hur ett rum fungerar för någon med hörapparat och låter dig höra en uppskattning av hur det låter."}},
+    {"@type": "Question", "name": "Hur exakt är mätningen?", "acceptedAnswer": {"@type": "Answer", "text": "En mobilmikrofon är ingen certifierad ljudnivåmätare. Värdena är en uppskattning, ofta inom några dB efter kalibrering. Använd dem för att jämföra rum, platser och förändringar, inte som en formell akustisk mätning."}},
+    {"@type": "Question", "name": "Vad är en bra ljudmiljö för barn med hörapparat?", "acceptedAnswer": {"@type": "Answer", "text": "Riktvärden för barn med hörselnedsättning är bakgrundsljud på högst 35 dB(A), tal minst 15 dB starkare än bruset och efterklangstid på högst 0,4 sekunder."}},
+    {"@type": "Question", "name": "Kan jag lägga in mitt eller mitt barns audiogram?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. Under Barnets hörsel kan du skriva in ett audiogram eller välja ett exempel. Det sparas bara i din webbläsare."}},
+    {"@type": "Question", "name": "Fungerar appen på Android och dator?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, i moderna webbläsare på iPhone, Android och dator. Live-lyssning kräver hörlurar, helst med sladd."}}
+  ]
+}
+</script>
+<style>
+:root{color-scheme:dark;--bg:#2a3442;--bg2:#222b37;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.16);--ink:#fff;--mute:rgba(255,255,255,.74);--blue:#8db7ff;--btn:#1f56c4;--amber:#f0b13a;--red:#ff6b7d;--green:#3ddc84}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif}
+a{color:var(--blue)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700}
+.brand img{width:34px;height:34px;border-radius:9px}
+.btn{display:inline-block;white-space:nowrap;background:#fff;color:#14202e;font-weight:700;text-decoration:none;border-radius:14px;padding:14px 22px;min-height:48px}
+.btn.ghost{background:transparent;color:#fff;border:1.5px solid var(--line)}
+.btn.sm{padding:9px 16px;min-height:0;border-radius:12px;font-size:16px}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:36px 0 56px}
+.hero h1{font-size:clamp(34px,5.4vw,56px);line-height:1.08;margin:0 0 18px;letter-spacing:-.01em}
+.hero .lede{font-size:clamp(18px,2.1vw,21px);color:var(--mute);margin:0 0 26px;max-width:34em}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+.badges{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;padding:0;list-style:none;color:var(--mute);font-size:16px}
+.badges li::before{content:"✓ ";color:var(--green);font-weight:700}
+.phone{justify-self:center;width:min(300px,78vw);border-radius:38px;padding:10px;background:#11161d;box-shadow:0 30px 60px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.08)}
+.phone img{display:block;width:100%;height:auto;border-radius:29px}
+section{padding:54px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(26px,3.4vw,36px);line-height:1.2;margin:0 0 14px}
+section .intro{color:var(--mute);max-width:40em;margin:0 0 28px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.card{background:var(--card);border-radius:20px;padding:22px}
+.card h3{font-size:21px;margin:0 0 8px;line-height:1.3}
+.card p{margin:0 0 10px;color:var(--mute)}
+.card ul{margin:6px 0 0;padding-left:20px;color:var(--mute)}
+.card li{margin:4px 0}
+.num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:99px;background:#fff;color:#14202e;font-weight:700;margin-bottom:10px}
+.who .card{display:flex;flex-direction:column}
+.who .ico{font-size:30px;line-height:1;margin-bottom:10px}
+.limit{font-size:15px;color:var(--mute);border-top:1px solid var(--line);margin-top:auto;padding-top:12px}
+.targets{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.target{background:var(--card);border-radius:18px;padding:18px}
+.target b{display:block;font-size:26px;line-height:1.2}
+.target span{color:var(--mute);font-size:16px}
+.tips{columns:2;column-gap:34px;padding-left:20px;color:var(--mute)}
+.tips li{margin:0 0 10px;break-inside:avoid}
+.tips strong{color:#fff}
+details{background:var(--card);border-radius:16px;padding:0 20px;margin:0 0 10px}
+summary{cursor:pointer;font-weight:700;padding:16px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";float:right;color:var(--mute)}
+details[open] summary::after{content:"–"}
+details p{margin:0 0 16px;color:var(--mute)}
+.final{text-align:center}
+.final p{color:var(--mute);margin:0 auto 24px;max-width:34em}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mute);font-size:15px}
+footer a{color:var(--mute)}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:30px;padding-top:18px}
+  .grid3,.grid2{grid-template-columns:1fr}
+  .targets{grid-template-columns:1fr 1fr}
+  .tips{columns:1}
+}
+@media (max-width:420px){.btn{width:100%;text-align:center}.top .btn{width:auto}.brand{font-size:16px;line-height:1.25}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="./"><img src="../icons/icon-192.png" alt="" width="34" height="34">Ljudmiljö och hörapparat</a>
+  <a class="btn sm" href="../">Öppna appen</a>
+</header>
+
+<main>
+<div class="hero">
+  <div>
+    <h1>Hör rummet som ett barn med hörapparat</h1>
+    <p class="lede">En gratis app som mäter ljudmiljön i förskolan, klassrummet, hemma eller på jobbet. Den visar om talet hörs över bruset och låter dig lyssna live som en person med hörselnedsättning.</p>
+    <div class="ctas">
+      <a class="btn" href="../">Mät ditt rum nu</a>
+      <a class="btn ghost" href="#sa-fungerar-det">Så fungerar det</a>
+    </div>
+    <ul class="badges"><li>Gratis</li><li>Inget att installera</li><li>Inget spelas in</li><li>iPhone, Android och dator</li></ul>
+  </div>
+  <div class="phone"><img src="app-ljudmiljo.webp" width="585" height="1140" alt="Appen mäter ett bullrigt rum: bakgrundsljud 56 dB(A) och talet drunknar i bruset"></div>
+</div>
+
+<section id="varfor">
+  <h2>Hörapparaten gör ljudet starkare, inte rummet bättre</h2>
+  <p class="intro">En hörapparat förstärker allt den hör: rösten, men också stolsskrap, fläktar och prat från andra bord. I ett bullrigt rum med mycket eko kan ett barn med hörapparat höra att någon pratar utan att förstå vad som sägs. Det tröttar och gör det svårt att lära, leka och hänga med. Ofta är det lätta saker i rummet som gör störst skillnad, och den här appen hjälper dig att hitta dem.</p>
+</section>
+
+<section id="sa-fungerar-det">
+  <h2>Så fungerar det</h2>
+  <p class="intro">Öppna appen i mobilen, tryck Starta och följ tre korta steg. Resultatet syns som en färg över hela skärmen.</p>
+  <div class="grid3">
+    <div class="card"><span class="num">1</span><h3>Mät rummet</h3><p>Tryck <b>Tyst</b> när det är som vanligt i rummet, <b>Prata</b> medan någon talar på normalt avstånd och <b>Klappa</b> en gång för att uppskatta ekot.</p></div>
+    <div class="card"><span class="num">2</span><h3>Läs färgen</h3><p>Blått betyder bra, gult att det går och rött att talet drunknar i bruset. Under grafen ser du vad som drar ner: bakgrundsljud, tal, skarpa ljud eller eko.</p></div>
+    <div class="card"><span class="num">3</span><h3>Lyssna som barnet</h3><p>Sätt på hörlurar och tryck <b>Live lyssna</b>. Du hör rummet genom en simulerad hörapparat och hörselnedsättning, eller som hörapparaten själv låter.</p></div>
+  </div>
+</section>
+
+<section id="for-vem">
+  <h2>Vem är appen för?</h2>
+  <p class="intro">Samma mätning, tre sätt att använda den.</p>
+  <div class="grid3 who">
+    <article class="card" id="horselnedsattning">
+      <div class="ico" aria-hidden="true">👂</div>
+      <h3>För dig med hörselnedsättning eller hörapparat</h3>
+      <p>Sätt ord och siffror på varför vissa platser är jobbiga.</p>
+      <ul>
+        <li>Se om problemet är buller, för liten marginal mellan tal och brus, eko eller skarpa ljud.</li>
+        <li>Jämför platser och välj var du ska sitta i klassrummet, på mötet eller på restaurangen.</li>
+        <li>Få konkreta argument när du ber skola, arbetsgivare eller hyresvärd om åtgärder.</li>
+      </ul>
+      <p class="limit">Appen är inget hörseltest och ersätter inte din audionom.</p>
+    </article>
+    <article class="card" id="narstaende">
+      <div class="ico" aria-hidden="true">👨‍👩‍👧</div>
+      <h3>För föräldrar, mor- och farföräldrar och andra närstående</h3>
+      <p>Förstå hur det faktiskt låter för den du bryr dig om.</p>
+      <ul>
+        <li>Lyssna live vid middagsbordet eller i vardagsrummet med barnets eget audiogram.</li>
+        <li>Hör skillnaden mellan med och utan hörapparat, och varför den inte löser allt.</li>
+        <li>Lär dig enkla vanor: stäng av tv:n, titta på den du pratar med, prata inte från ett annat rum.</li>
+      </ul>
+      <p class="limit">Simuleringen är en uppskattning som visar riktning och storlek, inte en exakt kopia av någons hörsel.</p>
+    </article>
+    <article class="card" id="forskola-skola-arbetsplats">
+      <div class="ico" aria-hidden="true">🏫</div>
+      <h3>För förskolor, skolor och arbetsplatser</h3>
+      <p>Ett snabbt verktyg för en bättre ljudmiljö för alla.</p>
+      <ul>
+        <li>Gör en ljudkontroll av ett rum på en minut och se om det klarar riktvärdena.</li>
+        <li>Mät före och efter ljudabsorbenter, filttassar, mindre grupper eller stängda dörrar.</li>
+        <li>Låt personalen lyssna live i en fullsatt lekhall. Det övertygar mer än en föreläsning.</li>
+        <li>Använd resultaten som underlag i en tillgänglighetsinventering eller i en dialog med fastighetsägaren.</li>
+      </ul>
+      <p class="limit">En mobil är ingen certifierad ljudnivåmätare. Använd värdena för att jämföra, inte som en formell akustisk mätning.</p>
+    </article>
+  </div>
+</section>
+
+<section id="riktvarden">
+  <h2>Vad är en bra ljudmiljö för barn med hörapparat?</h2>
+  <p class="intro">Appen jämför rummet med riktvärden för barn med hörselnedsättning. De är strängare än för normalhörande, men ett rum som klarar dem är bra för alla.</p>
+  <div class="targets">
+    <div class="target"><b>≤ 35 dB(A)</b><span>Bakgrundsljud när ingen pratar</span></div>
+    <div class="target"><b>+15 dB</b><span>Talet ska vara minst så mycket starkare än bruset</span></div>
+    <div class="target"><b>≤ 0,4 s</b><span>Efterklangstid, alltså hur länge ekot hänger kvar</span></div>
+    <div class="target"><b>Få</b><span>Plötsliga skarpa ljud som skrap, klirr och smällar</span></div>
+  </div>
+</section>
+
+<section id="tips">
+  <h2>Tips för en bättre ljudmiljö</h2>
+  <p class="intro">Börja med det enkla och mät igen efteråt för att se vad som hjälpte.</p>
+  <ul class="tips">
+    <li><strong>Stäng av det som surrar.</strong> Tv, radio, bakgrundsmusik och fläktar som inte behövs.</li>
+    <li><strong>Gå närmare.</strong> Halverat avstånd till den som pratar ger upp till 6 dB starkare tal.</li>
+    <li><strong>Mjuka upp rummet.</strong> Mattor, gardiner, textilier och ljudabsorbenter i tak och på väggar minskar ekot.</li>
+    <li><strong>Filttassar under stolar och bord</strong> tar bort mycket av de skarpa skrapljuden.</li>
+    <li><strong>Mindre grupper</strong> och stängda dörrar mot korridor och kök sänker bakgrundsljudet.</li>
+    <li><strong>Placera barnet rätt.</strong> Nära den som pratar, med ansiktet synligt och bort från fönster och fläktar.</li>
+    <li><strong>En i taget.</strong> Turtagning i samlingen och vid matbordet gör stor skillnad.</li>
+    <li><strong>Titta på den du pratar med.</strong> Munrörelser och ansiktsuttryck hjälper alla att förstå.</li>
+  </ul>
+</section>
+
+<section id="integritet">
+  <h2>Integritet och begränsningar</h2>
+  <div class="grid2">
+    <div class="card"><h3>Ditt ljud stannar i telefonen</h3><p>All analys sker i webbläsaren. Inget ljud spelas in, sparas eller skickas till någon server. Audiogram du skriver in sparas bara på din enhet.</p></div>
+    <div class="card"><h3>En uppskattning, inte en certifierad mätning</h3><p>Mobilmikrofoner skiljer sig åt. För säkrare värden kan du kalibrera appen mot en ljudnivåmätare, till exempel den kostnadsfria NIOSH SLM för iPhone. Simuleringen bygger på en typisk barninställning av hörapparat och ersätter inte en riktig anpassning.</p></div>
+  </div>
+</section>
+
+<section id="vanliga-fragor">
+  <h2>Vanliga frågor</h2>
+  <details><summary>Kostar appen något?</summary><p>Nej. Appen är gratis och körs direkt i webbläsaren. Du kan lägga den på hemskärmen så fungerar den som en vanlig app, även utan nät.</p></details>
+  <details><summary>Spelas ljudet in?</summary><p>Nej. Ljudet analyseras bara i din telefon och sparas eller skickas aldrig någonstans.</p></details>
+  <details><summary>Är det ett hörseltest?</summary><p>Nej. Appen testar inte hörseln och ersätter inte audionom eller hörselvård. Den visar hur ett rum fungerar för någon med hörapparat och låter dig höra en uppskattning av hur det låter.</p></details>
+  <details><summary>Hur exakt är mätningen?</summary><p>En mobilmikrofon är ingen certifierad ljudnivåmätare. Värdena är en uppskattning, ofta inom några dB efter kalibrering. Använd dem för att jämföra rum, platser och förändringar, inte som en formell akustisk mätning.</p></details>
+  <details><summary>Vad är en bra ljudmiljö för barn med hörapparat?</summary><p>Riktvärden för barn med hörselnedsättning är bakgrundsljud på högst 35 dB(A), tal minst 15 dB starkare än bruset och efterklangstid på högst 0,4 sekunder.</p></details>
+  <details><summary>Kan jag lägga in mitt eller mitt barns audiogram?</summary><p>Ja. Under Barnets hörsel kan du skriva in ett audiogram eller välja ett exempel. Det sparas bara i din webbläsare.</p></details>
+  <details><summary>Fungerar appen på Android och dator?</summary><p>Ja, i moderna webbläsare på iPhone, Android och dator. Live-lyssning kräver hörlurar, helst med sladd, så att det inte uppstår rundgång.</p></details>
+</section>
+
+<section class="final">
+  <h2>Hur låter det i ditt rum?</h2>
+  <p>Det tar en minut att mäta. Ta med mobilen till förskolan, klassrummet, köket eller mötesrummet och se vad som går att förbättra.</p>
+  <a class="btn" href="../">Öppna appen</a>
+</section>
+</main>
+
+<footer>
+  <p>Ljudmiljö och hörapparat är ett fritt verktyg för att förstå och förbättra ljudmiljöer för personer med hörselnedsättning. <a href="../#calibrate">Kalibrera mikrofonen</a> · <a href="https://github.com/Ninjiah/hearing-aid-simulator">Källkod</a></p>
+</footer>
+</div>
+</body>
+</html>
