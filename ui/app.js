@@ -179,6 +179,51 @@ function setFact(id, v, val, forced) {
 const SHARP_ST = { none: 'stNoneSharp', once: 'stOnce', sometimes: 'stSometimes', recurring: 'stRecurring' };
 const GSTEP = { quiet: [1, 'gQuietH', 'gQuietP'], talk: [2, 'gTalkH', 'gTalkP'], clap: [3, 'gClapH', 'gClapP'] };
 function setBg(cls) { document.body.classList.remove('good', 'ok', 'bad'); if (cls && document.body.classList.contains('envmode')) document.body.classList.add(cls); }
+// ----- noise vs speech visual: 'a' = one track (speech band, red where noise reaches into it), 'b' = three meters -----
+let vizMode = E.store.get('viz', 'a');
+const VLO = 30, VHI = 90, VCOL = { good: '#fff', ok: '#ffd27a', bad: '#ff9aa8' };
+const vlvl = x => x == null ? null : x >= 80 ? 'good' : x >= 50 ? 'ok' : 'bad';
+function renderViz(show, r) {
+  const el = $('viz'); $('btnHold').append($('eQuiet'), $('eTalk')); el.classList.toggle('hide', !show); if (!show) return;
+  const v = r ? r.values : {}, p = r ? r.parts : {}, nz = r ? v.noiseA : null, sp = r && v.snr != null ? v.speechA : null, snr = r ? v.snr : null;
+  const f0 = x => x == null ? '–' : String(Math.round(x)), cl = x => Math.max(VLO, Math.min(VHI, x));
+  let h = '';
+  if (vizMode === 'a') {
+    const W = 340, X = d => 6 + (cl(d) - VLO) / (VHI - VLO) * (W - 12);
+    h += `<svg viewBox="0 0 ${W} 116" aria-hidden="true"><rect x="6" y="28" width="${W - 12}" height="46" rx="12" fill="rgba(0,0,0,.22)"/>`;
+    if (nz != null) h += `<rect x="6" y="28" width="${Math.max(0, X(nz) - 6)}" height="46" rx="12" fill="rgba(255,255,255,.45)"/>`;
+    if (sp != null) {
+      const a = X(sp - 15), b = X(sp + 15);
+      h += `<clipPath id="vzb"><rect x="${a}" y="28" width="${b - a}" height="46" rx="12"/></clipPath><rect x="${a}" y="28" width="${b - a}" height="46" rx="12" fill="#fff"/>`;
+      if (nz > sp - 15) { const e = Math.min(X(nz), b); h += `<rect x="${a}" y="28" width="${e - a}" height="46" fill="#ff5a6e" clip-path="url(#vzb)"/><text x="${(a + e) / 2}" y="20" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">${t('vDrown')}</text>`; }
+      h += `<text x="${Math.min(b - 8, Math.max(a + 30, (Math.max(a, nz != null ? X(nz) : a) + b) / 2))}" y="56" text-anchor="middle" font-size="14" font-weight="800" fill="#121821">${t('vSpeech')}</text>`;
+      h += `<line x1="${a}" y1="78" x2="${a}" y2="92" stroke="#fff" stroke-width="3" stroke-linecap="round"/><text x="${a - 5}" y="92" text-anchor="end" font-size="11" font-weight="700" fill="#fff">${t('vGoal')} →</text>`;
+    } else if (r) h += `<text x="${W - 16}" y="56" text-anchor="end" font-size="13" fill="#fff" opacity=".9">${t('vWait')}</text>`;
+    for (let d = VLO; d <= VHI; d += 10) h += `<text x="${X(d)}" y="110" text-anchor="middle" font-size="11" fill="#fff" opacity=".75">${d}${d === VHI ? ' dB' : ''}</text>`;
+    h += `</svg><div class="vleg"><span>${t('vNoise')} <b>${f0(nz)} dB(A)</b><i id="vsQ"></i></span><span><i id="vsT"></i>${t('vSpeech')} <b>${f0(sp)} dB(A)</b></span></div>`;
+  } else {
+    const H = 120, top = 22, Y = (x, lo, hi) => top + H - (Math.max(lo, Math.min(hi, x)) - lo) / (hi - lo) * H;
+    const col = (cx, val, lo, hi, fill, label, goal) => {
+      let g = `<rect x="${cx - 28}" y="${top}" width="56" height="${H}" rx="12" fill="rgba(0,0,0,.22)"/>`;
+      if (val != null) { const y = Y(val, lo, hi); g += `<rect x="${cx - 28}" y="${y}" width="56" height="${top + H - y}" rx="12" fill="${fill}"/><text x="${cx}" y="${Math.max(16, y - 6)}" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${label}</text>`; }
+      else g += `<text x="${cx}" y="${top + H / 2 + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff" opacity=".8">–</text>`;
+      if (goal != null) { const gy = Y(goal, lo, hi); g += `<line x1="${cx - 36}" y1="${gy}" x2="${cx + 36}" y2="${gy}" stroke="#fff" stroke-width="3" stroke-linecap="round"/><text x="${cx + 40}" y="${gy + 4}" font-size="11" fill="#fff">${goal > 0 && lo === 0 ? '+' : ''}${goal}</text>`; }
+      return g;
+    };
+    h += `<svg viewBox="0 0 340 ${top + H + 4}" aria-hidden="true">` +
+      col(57, nz, VLO, VHI, VCOL[vlvl(p.noise)] || '#fff', f0(nz), 35) +
+      col(170, sp, VLO, VHI, '#fff', f0(sp), null) +
+      col(283, snr, 0, 25, VCOL[vlvl(p.snr)] || '#fff', snr == null ? '' : (snr > 0 ? '+' : '') + Math.round(snr), 15) + `</svg>` +
+      `<div class="vcols"><span>${t('vNoise')}<i id="vsQ"></i></span><span>${t('vSpeech')}<i id="vsT"></i></span><span>${t('vMargin')}</span></div>`;
+  }
+  el.innerHTML = h; $('vsQ').replaceWith($('eQuiet')); $('vsT').replaceWith($('eTalk'));
+  el.setAttribute('aria-label', `${t('vNoise')} ${f0(nz)} dB(A), ${t('vSpeech')} ${f0(sp)} dB(A), ${t('vMargin')} ${snr == null ? '–' : Math.round(snr)} dB`);
+}
+function setViz(m) { vizMode = m === 'b' ? 'b' : 'a'; E.store.set('viz', vizMode); document.querySelectorAll('#vizSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.viz === vizMode)); renderRoom(); }
+document.querySelectorAll('#vizSw button').forEach(b => b.onclick = () => setViz(b.dataset.viz));
+$('viz').onclick = () => showNote(vizMode === 'a' ? 'exA' : 'exB', 9000);
+$('viz').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('viz').click(); } };
+
 function renderRoom() {
   const on = room.running, r = room.result, g = on && gstep && GSTEP[gstep.step];
   $('eStart').textContent = t(on ? 'stop' : 'start'); $('eStart').classList.toggle('stop', on);
@@ -195,7 +240,7 @@ function renderRoom() {
   const head = $('rHead'), sub = $('rSub');
   if (room.state === 'blocked' || room.state === 'muted' || room.state === 'stalled') {
     const k = { blocked: ['micBlocked', 'micBlockedSub'], muted: ['muted', 'mutedSub'], stalled: ['stalledH', 'stalledSub'] }[room.state];
-    head.textContent = t(k[0]); sub.textContent = t(k[1]); $('rNum').textContent = '–'; return setBg(null);
+    head.textContent = t(k[0]); sub.textContent = t(k[1]); renderViz(false); return setBg(null);
   }
   if (g) { // guided step: big countdown, one instruction
     setBg(null);
@@ -204,16 +249,15 @@ function renderRoom() {
     head.textContent = t(g[1]); sub.textContent = noteOr(t(g[2])); return;
   }
   if (!r) {
-    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = on ? noteOr(t('listeningSub')) : t('idleSub'); $('rNum').textContent = '–'; setBg(null);
-    ['fNoise', 'fSnr', 'fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
+    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = on ? noteOr(t('listeningSub')) : t('idleSub'); setBg(null); renderViz(on, null);
+    ['fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
   }
   setBg(r.score >= 80 ? 'good' : r.score >= 60 ? 'ok' : 'bad');
   $('rNum').textContent = r.score;
   head.textContent = t({ good: 'hGood', noise: 'hNoise', snr: 'hSnr', rt: 'hRt', sharp: 'hSharp', wait: 'hWait' }[r.headline]);
   sub.textContent = noteOr(t('s_' + (r.headline === 'good' ? 'allGood' : r.tips[0])));
   const v = r.values, p = r.parts, sh = r.sharp;
-  setFact('fNoise', p.noise, `${Math.round(v.noiseA)} dB(A)`);
-  setFact('fSnr', v.snr == null ? null : p.snr, v.snr == null ? '' : `${v.snr > 0 ? '+' : ''}${Math.round(v.snr)} dB`, v.snr == null ? 'stWait' : null);
+  renderViz(true, r);
   setFact('fSharp', sh.status === 'recurring' ? 20 : sh.status === 'sometimes' ? 60 : 100, sh.total ? t('countN', { n: sh.total }) : '', SHARP_ST[sh.status]);
   setFact('fRt', v.rt == null ? null : p.rt, v.rt == null ? '' : `${num(v.rt, 1)} s${v.rtSource === 'blind' ? '?' : ''}`);
 }
@@ -253,7 +297,7 @@ $('eClap').onclick = async e => {
   showNote(r.ok ? 'clapOk' : r.why === 'notRunning' ? null : r.why, 5000);
 };
 // tap a row: one-sentence explanation
-const EX = { fNoise: 'ex_noise', fSnr: 'ex_snr', fSharp: 'ex_sharp', fRt: 'ex_rt' };
+const EX = { fSharp: 'ex_sharp', fRt: 'ex_rt' };
 for (const id in EX) { const el = $(id); el.onclick = () => showNote(EX[id], 7000); el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNote(EX[id], 7000); } }; }
 
 // first-time intro (three cards), "?" reopens it
@@ -339,6 +383,7 @@ $('iCal').onclick = () => { afterIntro = null; closeIntro(); };
 
 // ================= TABS =================
 function showTab() {
+  document.querySelectorAll('#vizSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.viz === vizMode));
   renderProfile();
   const calPage = location.hash === '#calibrate';
   $('t-cal').classList.toggle('hide', !calPage);

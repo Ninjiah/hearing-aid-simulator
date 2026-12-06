@@ -1,7 +1,7 @@
 /* Interface text, Swedish and English. Shared by all interfaces. Add a language by adding a key. */
 window.I18N = {
 sv: {
-  title: 'Ljudmiljö och hörapparat', tabEnv: 'Ljudmiljö', tabSim: 'Simulera hörsel', of100: 'av 100',
+  title: 'Ljudmiljö och hörapparat', tabEnv: 'Ljudmiljö', tabSim: 'Inställningar', of100: 'av 100',
   idleHead: 'Hur lätt är det att höra här?', idleSub: 'Lägg telefonen där barnet eller lyssnaren sitter och tryck Starta. Inget spelas in.',
   start: 'Starta', stop: 'Stoppa', listening: 'Lyssnar…', listeningSub: 'Prata som vanligt en stund, så mäts både bakgrundsljud och tal.',
   micBlocked: 'Mikrofonen är blockerad', micBlockedSub: 'Tillåt mikrofonen för den här sidan i webbläsarens inställningar och försök igen.',
@@ -30,6 +30,8 @@ sv: {
   profH: 'Hörselprofil', profP: 'Barnets hörsel. Används när du lyssnar med Hörapparat, och i Simulera hörsel.', profNewSum: '+ Skriv in nytt audiogram', profSaveUse: 'Spara och använd', profSimLink: 'Rita och jämför i Simulera hörsel →', profCustom: 'Eget audiogram', profCustomShort: 'Eget', profChipAria: 'Hörselprofil: {p}. Tryck för att byta.', profUsing: 'Hörselprofil: {p}', close: 'Stäng',
   ps0: 'Typisk barninställning', ps1: 'Sluttande', ps2: 'Sluttande, starkare', ps3: 'Flat', ps4: 'Skidbacke', ps5: 'Kakbit', ps6: 'Normal hörsel',
   dg0: 'normal', dg1: 'lätt', dg2: 'måttlig', dg3: 'måttligt grav', dg4: 'grav', dg5: 'mycket grav', dg6: 'total',
+  langH: 'Språk', vizAria: 'Välj visning', vizA: 'Visa som skala: talet mot bruset', vizB: 'Visa som tre mätare', vNoise: 'Bakgrund', vSpeech: 'Tal', vMargin: 'Marginal', vDrown: 'drunknar', vGoal: 'mål', vWait: 'väntar på tal',
+  exA: 'Det vita bandet är talet. Där bruset når in i talet (rött) drunknar det. Bruset ska sluta vid strecket, 15 dB under talet.', exB: 'Bakgrund: helst under 35 dB(A). Marginal: hur mycket starkare talet är än bruset. Barn med hörapparat behöver minst 15 dB.',
   listenLbl: 'Hörapparat', stalledH: 'Mikrofonen svarar inte', stalledSub: 'Tryck Stoppa och sedan Starta. Hjälper inte det, stäng appen helt och öppna den igen.', lmChild: 'Barnet', lmAid: 'Hörapparaten', lModeAria: 'Välj vad du lyssnar på', lmAidOn: 'Före hörselnedsättningen. 20 dB svagare än på riktigt.', lmChildOn: 'Hörapparaten plus barnets hörselnedsättning.',
   ex_noise: 'Ljud som alltid finns i rummet, som fläktar och prat. Lägre är bättre, helst under 35 dB(A).', ex_snr: 'Hur mycket starkare talet är än bakgrunden. Barn med hörapparat behöver minst 15 dB.', ex_sharp: 'Plötsliga skarpa ljud, som bestick mot porslin. Hörapparaten förstärker dem extra.', ex_rt: 'Hur länge ljudet ekar kvar i rummet. Under 0,4 s är bra. Tryck Klappa och klappa en gång för att mäta.',
   fSharp: 'Skarpa ljud', stNoneSharp: 'Inga', stOnce: 'Enstaka', stSometimes: 'Ibland', stRecurring: 'Återkommande', countN: '{n} st', hSharp: 'Skarpa ljud återkommer',
@@ -86,7 +88,7 @@ sv: {
   how6: '<b>Exempelröster.</b> Skapade med Piper-talsyntes: svensk NST-röst (CC0, KBLab / Kungliga biblioteket) och LibriTTS-röster för bakgrundsprat (CC BY 4.0). Buller och rumseko är syntetiska.'
 },
 en: {
-  title: 'Listening environment and hearing aids', tabEnv: 'Room score', tabSim: 'Simulate hearing', of100: 'of 100',
+  title: 'Listening environment and hearing aids', tabEnv: 'Room score', tabSim: 'Settings', of100: 'of 100',
   idleHead: 'How easy is it to hear here?', idleSub: 'Put the phone where the child or listener sits and press Start. Nothing is recorded.',
   start: 'Start', stop: 'Stop', listening: 'Listening…', listeningSub: 'Talk as usual for a while, so both background noise and speech get measured.',
   micBlocked: 'The microphone is blocked', micBlockedSub: 'Allow the microphone for this page in the browser settings and try again.',
@@ -115,6 +117,8 @@ en: {
   profH: 'Hearing profile', profP: "The child's hearing. Used when you listen with Hearing aid, and in Simulate hearing.", profNewSum: '+ Enter a new audiogram', profSaveUse: 'Save and use', profSimLink: 'Draw and compare in Simulate hearing →', profCustom: 'Own audiogram', profCustomShort: 'Own', profChipAria: 'Hearing profile: {p}. Tap to change.', profUsing: 'Hearing profile: {p}', close: 'Close',
   ps0: 'Typical child fitting', ps1: 'Sloping', ps2: 'Sloping, stronger', ps3: 'Flat', ps4: 'Ski slope', ps5: 'Cookie bite', ps6: 'Normal hearing',
   dg0: 'normal', dg1: 'mild', dg2: 'moderate', dg3: 'moderately severe', dg4: 'severe', dg5: 'profound', dg6: 'complete',
+  langH: 'Language', vizAria: 'Choose display', vizA: 'Show as a scale: speech against noise', vizB: 'Show as three meters', vNoise: 'Background', vSpeech: 'Speech', vMargin: 'Margin', vDrown: 'drowned', vGoal: 'goal', vWait: 'waiting for speech',
+  exA: 'The white band is speech. Where the noise reaches into it (red), speech is drowned out. The noise should end at the mark, 15 dB below speech.', exB: 'Background: ideally under 35 dB(A). Margin: how much louder speech is than the noise. Children with hearing aids need at least 15 dB.',
   listenLbl: 'Hearing aid', stalledH: 'The microphone is not responding', stalledSub: 'Press Stop, then Start. If that does not help, close the app completely and open it again.', lmChild: 'Child', lmAid: 'Hearing aid', lModeAria: 'Choose what you listen to', lmAidOn: 'Before the hearing loss. 20 dB quieter than in reality.', lmChildOn: 'The hearing aid plus the child’s hearing loss.',
   ex_noise: 'Sound that is always there, like fans and chatter. Lower is better, ideally under 35 dB(A).', ex_snr: 'How much louder speech is than the background. Children with hearing aids need at least 15 dB.', ex_sharp: 'Sudden sharp sounds, like cutlery on porcelain. Hearing aids make them extra harsh.', ex_rt: 'How long sound echoes in the room. Under 0.4 s is good. Press Clap and clap once to measure.',
   fSharp: 'Sharp sounds', stNoneSharp: 'None', stOnce: 'One-off', stSometimes: 'Sometimes', stRecurring: 'Recurring', countN: '{n}', hSharp: 'Recurring sharp sounds',

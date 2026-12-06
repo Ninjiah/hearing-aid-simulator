@@ -15,29 +15,29 @@
 <title>Ljudmiljö och hörapparat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=79783d07">
+<link rel="stylesheet" href="ui/app.css?v=b3b1bd83">
 </head>
 <body>
 <nav class="tabbar" aria-label="Sections"><div class="wrap">
 <a href="#environment" id="tab-env" data-t="tabEnv"></a>
 <a href="#simulate" id="tab-sim" data-t="tabSim"></a>
-<button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button><div class="lang" role="group" aria-label="Language"><button data-lang="sv" lang="sv">SV</button><button data-lang="en" lang="en">EN</button></div>
+<button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button><div class="vizsw" id="vizSw" role="group" data-ta="vizAria"><button data-viz="a" data-ta="vizA"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8.5" width="19" height="7" rx="2.5"/><path d="M11 8.5v7" stroke-width="3.5"/><path d="M8 8.5v7"/></svg></button><button data-viz="b" data-ta="vizB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg></button></div>
 </div></nav>
 
 <!-- ================= ROOM TAB ================= -->
 <main id="t-env" class="room">
   <div class="rmid" aria-live="polite">
     <div class="rstep hide" id="rStep"></div>
-    <div class="rnum" id="rNum">–</div>
+    <div class="rnum hide" id="rNum">–</div>
     <div class="pulse" id="rPulse"></div>
     <h2 class="rhead" id="rHead"></h2>
     <p class="rsub" id="rSub"></p>
+    <div class="viz hide" id="viz" role="button" tabindex="0"></div>
     <button class="skip hide" id="eSkip" data-t="gSkip"></button>
     <div class="lrow"><button class="pchip" id="profChip" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.6 1.4"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.4 2.4"/></svg><span id="profLbl"></span><i aria-hidden="true">▾</i></button><div class="lmode hide" id="lMode" role="group" data-ta="lModeAria"><button data-m="child" data-t="lmChild"></button><button data-m="aid" data-t="lmAid"></button></div></div>
   </div>
+  <div class="hide" id="btnHold"><button id="eQuiet" data-t="quietBtn"></button><button id="eTalk" data-t="talkBtn"></button></div>
   <div class="facts hide" id="rFacts">
-    <div class="fact" id="fNoise" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 15c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/></svg></i><span class="nm"><span data-t="fNoise"></span> <button id="eQuiet" data-t="quietBtn"></button></span><span class="st"></span><span class="vl"></span></div>
-    <div class="fact" id="fSnr" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-5 4v-4H4z"/></svg></i><span class="nm"><span data-t="fSnr"></span> <button id="eTalk" data-t="talkBtn"></button></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fSharp" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></svg></i><span class="nm" data-t="fSharp"></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fRt" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><path d="M9 8.5a5 5 0 0 1 0 7M13 5.5a9 9 0 0 1 0 13M17 3a12.5 12.5 0 0 1 0 18"/></svg></i><span class="nm"><span data-t="fRt"></span> <button id="eClap" data-t="clapBtn"></button></span><span class="st"></span><span class="vl"></span></div>
   </div>
@@ -111,6 +111,7 @@
 </div></header>
 
 <main class="band"><div class="wrap">
+<section class="card langcard"><h2 data-t="langH"></h2><div class="lang" role="group" aria-label="Language"><button data-lang="sv" lang="sv">Svenska</button><button data-lang="en" lang="en">English</button></div></section>
 <div class="grid">
   <section class="card" aria-labelledby="ag-h">
     <div class="row" style="justify-content:space-between">
@@ -217,10 +218,10 @@
 
 <!-- engine (no UI) -->
 <script src="engine/dsp.js?v=81390b03"></script>
-<script src="engine/engine.js?v=46f1bff9"></script>
+<script src="engine/engine.js?v=20f965dd"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=54d17519"></script>
+<script src="ui/i18n.js?v=87804b3c"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=48fffc6a"></script>
+<script src="ui/app.js?v=8c08a4f3"></script>
 </body>
 </html>

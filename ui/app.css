@@ -191,3 +191,22 @@ body.envmode .lang{margin-left:6px}
 .plist button[aria-current=true]::after{content:"✓";color:#1f56c4;font-weight:800}
 .sheetbox details{margin-top:16px}.sheetbox summary{font-weight:700;font-size:16px;cursor:pointer;min-height:40px;display:flex;align-items:center}
 .profsave{display:flex;gap:8px;margin-top:10px}.profsave input{flex:1;min-width:0}
+
+/* noise vs speech visuals */
+.vizsw{display:none;margin-left:6px;gap:2px;align-self:center;padding-bottom:4px}
+body.envmode .vizsw{display:flex}
+.vizsw button{min-height:36px;min-width:44px;padding:4px 8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;display:grid;place-items:center}
+.vizsw button[aria-pressed=true]{background:#fff;color:#121821;border-color:#fff}
+.vizsw svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabbar .lang{display:none}
+.langcard{margin-bottom:16px}.langcard h2{margin:0 0 10px;font-size:18px}.langcard .lang{margin:0;display:flex;gap:8px}.langcard .lang button{min-height:44px;padding:6px 16px;font-size:15px;color:var(--ink);border-color:var(--line)}
+.viz{width:100%;max-width:420px;margin:10px auto 0;cursor:pointer}
+.viz svg{display:block;width:100%;height:auto;overflow:visible}
+.vleg{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;margin-top:4px}
+.vleg>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.vleg b{font-variant-numeric:tabular-nums}
+.vleg button,.vcols button{min-height:32px;padding:2px 10px;font-size:14px;background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6);border-radius:9px;font-weight:700}
+.vleg button.ping,.vcols button.ping{animation:ping 1.4s ease-in-out infinite}
+.vcols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center;font-size:14px;margin-top:4px}
+.vcols>span{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700}
+@media (max-height:620px){.viz svg{max-height:120px}}

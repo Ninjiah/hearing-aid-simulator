@@ -303,7 +303,7 @@
       this.result = {
         score: r.total, grade: r.grade, headline: r.headline, tips: r.tips,
         parts: { noise: part('noise'), snr: part('snr'), rt: part('rt'), sharp: part('sharp') },
-        values: { noiseA: s.noiseA, snr: s.snr, rt: s.rt, rtSource: s.rtSource },
+        values: { noiseA: s.noiseA, speechA: s.speechA, snr: s.snr, rt: s.rt, rtSource: s.rtSource },
         sharp: Object.assign({ status: sharpStatus(s.sharp) }, s.sharp),
         speaking: recent.filter(b => b.la > s.noiseA + 6).length >= 3,
         history: an.blocks.map(b => b.la)
