@@ -226,3 +226,9 @@ body.live .rsub{margin-top:6px}
 body.vizc.live #viz{flex:1;display:flex;flex-direction:column;min-height:0}
 body.vizc .cbox{flex:1;min-height:150px;background:rgba(0,0,0,.14);overflow:hidden}
 body.vizc .cbox canvas{position:absolute;inset:0;width:100%;height:100%}
+
+/* fog view while listening: full-bleed graph from the very top of the screen, behind the transparent top bar */
+body.vizc.live .room{padding-top:0}
+body.vizc.live #viz{margin:calc(-1 * var(--navh, 58px)) -20px 0;max-width:none;width:calc(100% + 40px)}
+body.vizc.live .cbox{border-radius:0;background:rgba(0,0,0,.22)}
+body.vizc.live .vleg{padding:0 20px}

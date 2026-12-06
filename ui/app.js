@@ -231,12 +231,12 @@ function renderViz(show, r) {
   el.setAttribute('aria-label', `${t('vNoise')} ${f0(nz)} dB(A), ${t('vSpeech')} ${f0(sp)} dB(A), ${t('vMargin')} ${snr == null ? '–' : Math.round(snr)} dB`);
 }
 // ----- C: fog animation on a canvas, 60 fps, fed straight from the analyzer's 100 ms blocks -----
-const fog = { raf: 0, pos: null, last: 0, lvl: null, target: null, disp: new Map() };
+const fog = { raf: 0, pos: null, last: 0, lvl: null, hy: null, target: null };
 function fogStart() { if (!fog.raf) fog.raf = requestAnimationFrame(fogDraw); }
 function fogDraw(now) {
   fog.raf = 0;
   const cv = $('fogCv'), an = room.analyzer;
-  if (!cv || !cv.isConnected || vizMode !== 'c' || !room.running || !an) { fog.pos = null; return; }
+  if (!cv || !cv.isConnected || vizMode !== 'c' || !room.running || !an) { fog.pos = null; fog.hy = null; return; }
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) { fog.raf = requestAnimationFrame(fogDraw); return; }
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -244,24 +244,31 @@ function fogDraw(now) {
   const B = an.blocks, cnt = an.blockCount, dt = fog.last ? Math.min(100, now - fog.last) : 16; fog.last = now;
   // smooth clock in blocks: runs at real time, gently pulled toward the data, never ahead of it
   if (fog.pos == null) fog.pos = cnt; fog.pos += dt / 100; fog.pos += (cnt - 0.6 - fog.pos) * 0.04; if (fog.pos > cnt) fog.pos = cnt;
-  const top = 26, bot = 6, Y = d => top + (VHI - Math.max(VLO, Math.min(VHI, d))) / (VHI - VLO) * (h - top - bot);
-  const BIN = 3, pitch = Math.max(14, w / 21), bw = pitch * 0.6, right = w - 8, cur = fog.pos / BIN, nb = Math.ceil(w / pitch) + 2;
-  const val = g => { const li = B.length - 1 - (cnt - 1 - g); return li >= 0 && li < B.length && g < cnt ? B[li].la : null; };
-  c.fillStyle = '#fff';
-  for (let k = 0; k < nb; k++) {
-    const b = Math.floor(cur) - k; let mx = null;
-    for (let g = b * BIN; g < b * BIN + BIN; g++) { const v = val(g); if (v != null && (mx == null || v > mx)) mx = v; }
-    if (mx == null) continue;
-    const prev = fog.disp.get(b), v = prev == null ? mx : prev + (mx - prev) * 0.22; fog.disp.set(b, v);
-    const x = right - bw - (cur - b - 1) * pitch; if (x < -bw) continue;
-    const y = Y(v), hh = h - bot - y; if (hh <= 0) continue;
-    c.beginPath(); c.roundRect ? c.roundRect(x, y, bw, hh, bw / 2) : c.rect(x, y, bw, hh); c.fill();
-  }
-  for (const key of fog.disp.keys()) if (key < Math.floor(cur) - nb - 2) fog.disp.delete(key);
-  // fog = background noise, eased; falls back to a low percentile of recent blocks before the first result
+  // fog level = background noise (eased); before the first result, a low percentile of recent blocks
   let tgt = fog.target; if (tgt == null && B.length > 10) { const s = B.slice(-50).map(b => b.la).sort((a, b) => a - b); tgt = s[Math.floor(s.length * 0.2)]; }
-  if (tgt != null) {
-    fog.lvl = fog.lvl == null ? tgt : fog.lvl + (tgt - fog.lvl) * 0.04;
+  if (tgt != null) fog.lvl = fog.lvl == null ? tgt : fog.lvl + (tgt - fog.lvl) * 0.04;
+  // vertical scale follows the room: goal line (noise + 15) about a quarter from the top, fog in the lower third
+  const lvl = fog.lvl == null ? 45 : fog.lvl, lo = lvl - 12, hi = lvl + 24;
+  const navB = document.querySelector('.tabbar').getBoundingClientRect().bottom - cv.getBoundingClientRect().top;
+  const top = Math.max(10, navB + 10), bot = 4, Y = d => top + (hi - d) / (hi - lo) * (h - top - bot);
+  const md = document.querySelector('#viz .micdot'); if (md) md.style.top = Math.max(8, navB + 8) + 'px';
+  // speech "snake": one point per 100 ms block, pen fixed 2/3 from the left, history scrolls left
+  const head = w * 2 / 3, ppb = Math.max(2.5, head / 90), n = Math.ceil(head / ppb) + 2;
+  const pts = [];
+  for (let g = Math.floor(fog.pos) - n; g < cnt; g++) {
+    const li = B.length - 1 - (cnt - 1 - g); if (li < 1 || li >= B.length) continue;
+    const at = k => B[Math.max(0, Math.min(B.length - 1, li + k))].la, v = (at(-2) + 2 * at(-1) + 3 * at(0) + 2 * at(1) + at(2)) / 9; // smoothing
+    const x = head - (fog.pos - g) * ppb; if (x > head) continue; pts.push([x, Y(v)]);
+  }
+  if (pts.length > 1) {
+    fog.hy = fog.hy == null ? pts[pts.length - 1][1] : fog.hy + (pts[pts.length - 1][1] - fog.hy) * 0.3; pts.push([head, fog.hy]);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (let k = 1; k < pts.length - 1; k++) { const mx = (pts[k][0] + pts[k + 1][0]) / 2, my = (pts[k][1] + pts[k + 1][1]) / 2; c.quadraticCurveTo(pts[k][0], pts[k][1], mx, my); }
+    c.lineTo(head, fog.hy);
+    c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineJoin = 'round'; c.lineCap = 'round'; c.shadowColor = 'rgba(255,255,255,.55)'; c.shadowBlur = 10; c.stroke(); c.shadowBlur = 0;
+    c.beginPath(); c.arc(head, fog.hy, 6, 0, 2 * Math.PI); c.fillStyle = '#fff'; c.fill();
+  }
+  if (fog.lvl != null) {
     const fy = Y(fog.lvl), wave = (x, a, p) => fy + a * Math.sin(x / 38 + now / 700 + p) + a * 0.6 * Math.sin(x / 15 - now / 430 + p);
     for (const [a, p, al] of [[5, 2, 0.28], [4, 0, 0.7]]) {
       c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 6; x += 6) c.lineTo(x, wave(x, a, p) - (al < 0.5 ? 6 : 0)); c.lineTo(w, h); c.closePath();
@@ -270,10 +277,10 @@ function fogDraw(now) {
     const font = getComputedStyle(document.body).fontFamily;
     if (h - fy > 34) { c.fillStyle = 'rgba(18,24,33,.7)'; c.font = `800 15px ${font}`; c.textAlign = 'center'; c.fillText(`${t('vNoise')} ${Math.round(fog.lvl)} dB(A)`, w / 2, Math.min(h - 12, fy + 30)); }
     const gy = Y(fog.lvl + 15);
-    c.strokeStyle = '#fff'; c.lineWidth = 2; c.setLineDash([7, 6]); c.beginPath(); c.moveTo(8, gy); c.lineTo(w - 8, gy); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.setLineDash([7, 6]); c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); c.setLineDash([]);
     c.font = `700 12px ${font}`; const lw = c.measureText(t('vFogGoal')).width + 14;
-    c.fillStyle = 'rgba(0,0,0,.38)'; c.beginPath(); c.roundRect ? c.roundRect(8, gy - 22, lw, 18, 9) : c.rect(8, gy - 22, lw, 18); c.fill();
-    c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(t('vFogGoal'), 15, gy - 9);
+    c.fillStyle = 'rgba(0,0,0,.38)'; c.beginPath(); c.roundRect ? c.roundRect(w - 10 - lw, gy - 22, lw, 18, 9) : c.rect(w - 10 - lw, gy - 22, lw, 18); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'right'; c.fillText(t('vFogGoal'), w - 17, gy - 9);
   }
   fog.raf = requestAnimationFrame(fogDraw);
 }
@@ -444,6 +451,7 @@ $('iCal').onclick = () => { afterIntro = null; closeIntro(); };
 
 // ================= TABS =================
 function showTab() {
+  document.documentElement.style.setProperty('--navh', document.querySelector('.tabbar').offsetHeight + 'px');
   document.querySelectorAll('#vizSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.viz === vizMode));
   renderProfile();
   const calPage = location.hash === '#calibrate';
@@ -466,6 +474,7 @@ function showTab() {
   else { $('tab-sim').setAttribute('aria-current', 'page'); room.stop(); drawAg(); }
 }
 window.addEventListener('hashchange', showTab);
+window.addEventListener('resize', () => document.documentElement.style.setProperty('--navh', document.querySelector('.tabbar').offsetHeight + 'px'));
 fitTable(sim.fitting());
 L.apply();
 showTab();
