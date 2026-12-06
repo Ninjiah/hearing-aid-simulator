@@ -232,3 +232,11 @@ body.vizc.live .room{padding-top:0}
 body.vizc.live #viz{margin:calc(-1 * var(--navh, 58px)) -20px 0;max-width:none;width:calc(100% + 40px)}
 body.vizc.live .cbox{border-radius:0;background:rgba(0,0,0,.22)}
 body.vizc.live .vleg{padding:0 20px}
+
+/* background + speech rows: only in the fog view (A/B show them inside the visual) */
+body:not(.vizc) .cfact{display:none}
+.fact .slot{display:inline-flex}
+.fact .st .arr{width:15px;height:15px;margin:0 3px 0 5px;vertical-align:-2px}
+.fact .st .arr.up{fill:#3ddc84}.fact .st .arr.down{fill:#ffb84d}
+.fact .st .of{font-weight:500;opacity:.8}
+.fact .st .sw{font-weight:500;opacity:.85;font-size:14px}

@@ -203,11 +203,18 @@ function renderViz(show, r) {
     h += `</svg><div class="vleg"><span>${t('vNoise')} <b>${f0(nz)} dB(A)</b><i id="vsQ"></i></span><span><i id="vsT"></i>${t('vSpeech')} <b>${f0(sp)} dB(A)</b></span></div>`;
   } else if (vizMode === 'c') {
     if (el.dataset.mode !== 'c') {
-      el.innerHTML = `<div class="cbox"><canvas id="fogCv"></canvas><span class="micdot"></span></div><div class="vleg"><span id="vlQ">${t('vNoise')}</span><span id="vzStick"></span><span id="vlT"> ${t('vSpeech')}</span></div>`;
+      el.innerHTML = `<div class="cbox"><canvas id="fogCv"></canvas><span class="micdot"></span></div>`;
       el.dataset.mode = 'c';
     }
-    $('vlQ').append($('eQuiet')); $('vlT').prepend($('eTalk'));
-    $('vzStick').textContent = snr == null ? (r ? t('vWait') : '') : t('vStick', { n: Math.round(snr) });
+    $('slotQ').append($('eQuiet')); $('slotT').append($('eTalk'));
+    // rows in the same format as sharp sounds and echo: status + value; speech shows margin with an arrow against the 15 dB goal
+    setFact('fNoise', r ? p.noise : null, nz == null ? '' : `${Math.round(nz)} dB(A)`);
+    const fs = $('fSnr'), ok = snr != null && snr >= 15, lv = vlvl(p.snr);
+    fs.querySelector('.dot').style.background = lv ? VCOL[lv] : ''; fs.querySelector('.dot').style.color = lv ? '#121821' : '';
+    fs.querySelector('.st').innerHTML = snr == null ? `<span class="sw">${t(r ? 'vWait' : 'stNone')}</span>` :
+      `${snr > 0 ? '+' : ''}${Math.round(snr)} dB<svg class="arr ${ok ? 'up' : 'down'}" viewBox="0 0 16 16" aria-hidden="true"><path d="${ok ? 'M8 2l6 8H10v4H6v-4H2z' : 'M8 14l6-8H10V2H6v4H2z'}"/></svg><span class="of">/ 15</span>`;
+    fs.querySelector('.vl').textContent = '';
+    fs.setAttribute('aria-label', snr == null ? t('vSpeech') : t('vStick', { n: Math.round(snr) }));
     fog.target = nz; fogStart();
     el.setAttribute('aria-label', `${t('vNoise')} ${f0(nz)} dB(A), ${t('vMargin')} ${snr == null ? '–' : Math.round(snr)} dB`);
     return;
@@ -365,7 +372,7 @@ $('eClap').onclick = async e => {
   showNote(r.ok ? 'clapOk' : r.why === 'notRunning' ? null : r.why, 5000);
 };
 // tap a row: one-sentence explanation
-const EX = { fSharp: 'ex_sharp', fRt: 'ex_rt' };
+const EX = { fNoise: 'ex_noise', fSnr: 'ex_snr', fSharp: 'ex_sharp', fRt: 'ex_rt' };
 for (const id in EX) { const el = $(id); el.onclick = () => showNote(EX[id], 7000); el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNote(EX[id], 7000); } }; }
 
 // first-time intro (three cards), "?" reopens it
