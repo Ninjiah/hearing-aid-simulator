@@ -4,8 +4,9 @@ A browser app that helps people with normal hearing understand listening with a 
 
 Live: https://ninjiah.github.io/hearing-aid-simulator/
 
-- **Ljudmiljö / Room score** (opening tab): live microphone, no settings. Scores background noise, speech above noise, echo and sharp sounds against targets for hearing aid users, with one tip at a time.
-- **Simulera hörsel / Simulate hearing**: draw an audiogram and compare normal hearing, the loss unaided, the hearing aid output and the aided perception.
+- **Ljudmiljö / Room** (opening tab): live microphone, no settings. Rates background noise, speech above noise, echo and sharp sounds against targets for hearing aid users, shown as a full-screen colour, a fog graph and one tip. Live lyssna plays the room through the child's hearing aid.
+- **Lyssningsexempel / Listening examples**: example scenes or your own file, heard with normal hearing, the loss unaided, the hearing aid output and the aided perception.
+- **Inställningar / Settings**: language, the child's hearing, child/adult fitting, microphone calibration, about.
 - **Installable app:** on iPhone tap Share, then "Add to Home Screen"; on Android, "Install app". Works offline after the first visit.
 - **room/**: a second, minimal full-screen interface on the same engine (colour = result).
 
@@ -18,7 +19,7 @@ engine/dsp.js      signal processing: filterbank, prescription, compression, hea
 engine/engine.js   browser layer (window.HearingEngine): audio, microphone, RoomMonitor, Simulator, events
 ui/i18n.js         Swedish/English text and Lang() helper, shared by interfaces
 ui/scenes.js       example scene list
-ui/app.css, ui/app.js, index.html   main interface (both tabs)
+ui/app.css, ui/app.js, index.html   main interface (all tabs)
 room/index.html    minimal second interface
 scenes/*.mp3       example audio
 docs/ENGINE.md     engine API for building new interfaces

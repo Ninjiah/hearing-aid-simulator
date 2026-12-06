@@ -1,134 +1,162 @@
-/* VOICE: calm and friendly; written for teachers, grandparents and colleagues, not audiologists.
-   IDEA: the audiologist's audiogram card, come alive; and a simple room "thermometer" for speech.
-   PICTURE: on the room tab the whole screen takes the colour of the result, with one big score and a plain sentence; on the simulator tab the draggable audiogram with live sound.
-   COLOUR and TYPE: white paper, ink, audiogram red, sound blue, amber for "okay"; Atkinson Hyperlegible (made for low vision readers).
-   LAYOUT: room tab fits one phone screen: score, verdict, one tip, four status rows, one big button. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f141b);--card:light-dark(#f4f6f9,#171e28);--ink:light-dark(#121821,#e9eef5);--mute:light-dark(#5a6573,#9aa6b5);--line:light-dark(#dfe4ea,#2a3442);--red:light-dark(#cf1f3a,#ff5a6e);--blue:light-dark(#1f56c4,#6ea2ff);--amber:light-dark(#a86a00,#f0b13a);--band:light-dark(#121821,#06090d);--bandink:#f2f5f9}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: calm and friendly; written for parents, teachers and grandparents, not audiologists.
+   ONE LOOK everywhere: slate background, white text and white pill buttons, translucent white cards and rows,
+   Atkinson Hyperlegible. On the room tab the whole screen takes the colour of the result (blue good, amber okay, red hard).
+   NAVIGATION: iOS-style tab bar at the bottom (Ljudmiljö, Lyssningsexempel, Inställningar), within thumb reach. */
+:root{color-scheme:dark;--slate:#2a3442;--bg:#2a3442;--card:rgba(255,255,255,.08);--card2:rgba(255,255,255,.14);--ink:#fff;--mute:rgba(255,255,255,.72);--line:rgba(255,255,255,.2);--red:#ff6b7d;--blue:#8db7ff;--amber:#f0b13a;--tabh:calc(58px + env(safe-area-inset-bottom))}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(30px,4.6vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
-h2{font-size:24px;line-height:1.15;margin:0 0 6px}
-h3{font-size:17px;margin:0 0 6px}
-p{margin:0 0 10px;max-width:70ch}
-.lede{font-size:17px;color:var(--mute);max-width:62ch}
-.top{background:var(--band);color:var(--bandink)}
-.top .lede{color:#b9c3cf}
-.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--card);border-radius:14px;padding:18px}
-.fig{position:relative;height:clamp(300px,42vw,440px);touch-action:none}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:hidden;padding-bottom:var(--tabh);transition:background .8s}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.1;margin:0 0 8px;text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:0 0 8px}
+h3{font-size:15px;margin:16px 0 8px;color:var(--mute);font-weight:700}
+p{margin:0 0 10px;max-width:65ch}
+a{color:#fff}
+.lede{font-size:17px;color:var(--mute);margin-bottom:18px}
 .small{font-size:14px;color:var(--mute)}
-label.small{display:block;margin:10px 0 4px}
-button,select,input[type=number]{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 14px}
-button{cursor:pointer;font-weight:700}
-button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button.go{background:var(--blue);color:#fff;border-color:var(--blue)}
-button:disabled{opacity:.45;cursor:default}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
-.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-.modes button{text-align:left;font-weight:400;line-height:1.25;padding:10px 12px}
-.modes button b{display:block;font-size:16px}
-.modes button span{font-size:13px;opacity:.8}
-.scenes{display:grid;gap:6px}
-.scenes button{text-align:left;font-weight:400}
-.scenes button b{font-weight:700}
-input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
-.note{border-left:3px solid var(--amber);padding:6px 10px;font-size:14px;margin:10px 0;background:color-mix(in srgb,var(--amber) 8%,transparent)}
+label.small{display:block;margin:12px 0 4px}
 .hide{display:none!important}
-.score{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
-@media(max-width:900px){.score{grid-template-columns:minmax(0,1fr)}}
-.big{font-size:clamp(64px,9vw,96px);font-weight:700;line-height:1}
-.grade{font-size:19px;font-weight:700;margin-top:6px}
-.meter{margin:0 0 14px}
-.meter .lab{display:flex;justify-content:space-between;gap:10px;font-size:15px}
-.meter .lab b{white-space:nowrap}
-.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:4px}
-.bar i{display:block;height:100%;border-radius:5px;background:var(--blue);transition:width .4s}
-ol.tips{padding-left:20px;margin:0}ol.tips li{margin-bottom:8px}
-.steps{display:grid;gap:6px;margin:10px 0}
-.step{padding:8px 10px;border-radius:8px;border:1px solid var(--line);font-size:15px}
-.step.now{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue)}
-.step.done{opacity:.6}
+button,select,input[type=number],input[type=text]{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:8px 14px}
+select option{color:#121821}
+button{cursor:pointer;font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.on,button[aria-pressed=true]{background:#fff;color:#121821;border-color:#fff}
+button.go{background:#fff;color:#121821;border-color:#fff}
+button.wide{width:100%;min-height:56px;font-size:18px;border-radius:16px;margin-top:4px}
+button:disabled{opacity:.4;cursor:default}
+input[type=range]{width:100%;height:44px;accent-color:#fff}
+input[type=file]{max-width:100%}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}
+summary{cursor:pointer;font-weight:700;font-size:16px;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-.scroll{overflow-x:auto}
-details{border-top:1px solid var(--line);padding:14px 0}
-.agedit{margin-top:12px;padding:10px 0}
-.agedit summary{font-size:16px}
-.aggrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.aggrid label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
-.aggrid input{width:100%;font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:6px 8px;text-align:right}
-input[type=text]{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px}
-summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}
-.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:8px}
-.legend i{display:inline-block;width:14px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
-.status{font-size:14px;color:var(--mute);min-height:22px;margin-top:6px}
 
-/* top bar */
-.tabbar{position:sticky;top:0;z-index:5;background:var(--band);padding:calc(6px + env(safe-area-inset-top)) max(4vw,10px) 0}
-.tabbar .wrap{display:flex;gap:2px;align-items:flex-end}
-.tabbar a{color:#b9c3cf;text-decoration:none;font-weight:700;font-size:15px;padding:10px 12px;min-height:44px;border-radius:10px 10px 0 0;display:flex;align-items:center;white-space:nowrap}
-.tabbar a[aria-current=page]{background:var(--bg);color:var(--ink)}
-.lang{margin-left:auto;display:flex;gap:2px;align-self:center;padding-bottom:4px}
-.lang button{min-height:36px;min-width:44px;padding:4px 8px;font-size:14px;background:transparent;color:#b9c3cf;border:1px solid #3a4655;border-radius:8px}
-.lang button[aria-pressed=true]{background:#f2f5f9;color:#121821;border-color:#f2f5f9}
+/* top: only the "?" on the room screen; bottom: the tab bar */
+.topbar{position:fixed;top:0;right:0;z-index:6;padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 0;pointer-events:none}
+.helpbtn{display:none;pointer-events:auto;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:rgba(0,0,0,.18);color:#fff;border:1.5px solid rgba(255,255,255,.6);font-size:17px}
+body.envmode .helpbtn{display:block}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:7;height:var(--tabh);padding:0 max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left));display:flex;justify-content:center;background:rgba(14,19,26,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.12)}
+.tabbar a{flex:1;max-width:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:rgba(255,255,255,.62);text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap}
+.tabbar svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabbar a[aria-current=page]{color:#fff}
+.tabbar a:focus-visible{outline-offset:-4px}
+
+/* plain pages (examples, settings, calibration): same slate, cards are translucent white */
+.page{max-width:1100px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 28px max(18px,env(safe-area-inset-left))}
+.page.narrow{max-width:640px}
+.page>.card+.card{margin-top:14px}
+.card{background:var(--card);border-radius:18px;padding:18px}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.cardhead h2{margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;height:clamp(240px,38vw,400px);touch-action:none}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin:8px 0}
+.legend i{display:inline-block;width:14px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:12px}
+.seg button{line-height:1.25}
+.seg button b{display:block}.seg button span{display:block;font-size:13px;font-weight:400;opacity:.8}
+.scenes{display:grid;gap:6px}
+.scenes button{text-align:left;font-weight:400;line-height:1.3}
+.scenes button b{font-weight:700}
+.scenes button .small{color:inherit;opacity:.75}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 10px}
+.modes button{text-align:left;font-weight:400;line-height:1.25;padding:10px 12px}
+.modes button b{display:block;font-size:16px}
+.modes button span{font-size:13px;opacity:.8}
+.status{font-size:14px;color:var(--mute);min-height:22px;margin-top:6px}
+.btnlink{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:14px;background:#fff;color:#121821;font-weight:700;text-decoration:none}
+.calstatus{display:inline-block;margin:4px 0 12px;padding:6px 12px;border-radius:10px;font-weight:600;background:var(--card2)}
+.calstatus.no::before{content:"! ";color:var(--amber)}.calstatus.ok::before{content:"✓ ";color:#7be3a6}
+.calback{font-weight:700;text-decoration:none;display:inline-flex;min-height:44px;align-items:center}
+.calsteps{padding-left:22px;margin:0}.calsteps li{margin:0 0 8px}
+.calmeter{text-align:center}
+.calnum{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.calnum small{font-size:20px;font-weight:600;margin-left:6px;opacity:.7}
+.caladj{display:flex;gap:10px;justify-content:center;margin:14px 0 0}
+.caladj #cMinus,.caladj #cPlus{min-width:64px;min-height:56px;font-size:28px}
+.caladj .go{min-height:56px;padding:0 22px}
+.calref{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:14px 0 0}.calref input{width:100px}
 
 /* room tab: one phone screen; the whole screen takes the colour of the result (same look as room/) */
-body.envmode{background:#2a3442;color:#fff;transition:background .8s}
 body.envmode.good{background:#1f56c4}body.envmode.ok{background:#a86a00}body.envmode.bad{background:#b3172f}
-body.envmode .tabbar{background:transparent}
-body.envmode .tabbar a{color:rgba(255,255,255,.8)}
-body.envmode .tabbar a[aria-current=page]{background:rgba(255,255,255,.18);color:#fff;border-radius:10px}
-body.envmode .lang button{color:#fff;border-color:rgba(255,255,255,.5)}
-body.envmode .lang button[aria-pressed=true]{background:#fff;color:#121821;border-color:#fff}
-.room{max-width:560px;margin:0 auto;padding:8px 20px calc(14px + env(safe-area-inset-bottom));min-height:calc(100svh - 52px);display:flex;flex-direction:column;gap:12px;text-align:center}
+.room{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 20px 12px;min-height:calc(100svh - var(--tabh));display:flex;flex-direction:column;gap:10px;text-align:center}
 .rmid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.rnum{font-size:clamp(88px,28vw,180px);font-weight:700;line-height:1}
-.rhead{font-size:clamp(26px,7vw,44px);line-height:1.1;margin:6px 0 4px;text-wrap:balance}
-.rsub{font-size:clamp(17px,4.4vw,22px);max-width:28ch;margin:0 auto;opacity:.92;text-wrap:balance}
+.rhead{font-size:clamp(26px,7vw,40px);line-height:1.12;margin:6px 0 4px;text-wrap:balance;display:flex;align-items:center;justify-content:center;gap:10px}
+.vicon{flex:none;display:grid;place-items:center;min-width:34px;height:34px;padding:0 6px;border-radius:99px;background:#fff;color:#121821;font-size:18px;font-weight:800;letter-spacing:-.05em}
+.vicon[data-l=good]{color:#1f56c4}.vicon[data-l=ok]{color:#8a5600}.vicon[data-l=bad]{color:#b3172f}
+.rsub{font-size:clamp(17px,4.4vw,21px);max-width:30ch;margin:0 auto;opacity:.92;text-wrap:balance}
 .pulse{width:12px;height:12px;border-radius:50%;background:#fff;opacity:.35}
 .pulse.on{opacity:1;animation:pu 1.2s ease-in-out infinite}
 @keyframes pu{50%{transform:scale(1.5);opacity:.5}}
+
+/* measure in three steps: Tyst › Prata › Klappa */
+.msteps{display:flex;align-items:center;gap:4px}
+.msteps>b{opacity:.6;font-size:20px}
+.msteps button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 8px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.6);font-size:16px;white-space:nowrap}
+.msteps button i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.25);font-size:13px}
+.msteps button.done i{background:#fff;color:#121821}
+.msteps button:disabled{opacity:.45}
+@keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}50%{box-shadow:0 0 0 6px rgba(255,255,255,0)}}
+.msteps button.ping{animation:ping 1.6s ease-in-out infinite;background:rgba(255,255,255,.28)}
+
 .facts{display:grid;gap:6px;text-align:left}
-.fact{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,.14);font-size:16px;transition:background .3s}
+.fact{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,.14);font-size:16px;transition:background .3s;cursor:pointer}
 .fact.flash{background:rgba(255,255,255,.45)}
+.fact:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .fact .dot{flex:none;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.25);color:#fff;display:grid;place-items:center;transition:background .4s}
 .fact .dot svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fact .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fact .st{font-weight:700;white-space:nowrap;text-align:right}
 .fact .vl{font-size:13px;opacity:.8;white-space:nowrap;min-width:54px;text-align:right}
-.fact button{min-height:32px;padding:2px 10px;font-size:14px;margin-left:8px;background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+.fact .st .arr{width:15px;height:15px;margin:0 3px 0 5px;vertical-align:-2px}
+.fact .st .arr.up{fill:#fff}.fact .st .arr.down{fill:#fff}
+.fact .st .of{font-weight:500;opacity:.8}
+.fact .st .sw{font-weight:500;opacity:.85;font-size:14px}
+
 .rbtns{display:flex;gap:10px}
-.roomlisten{flex:1;min-height:64px;gap:8px;font-size:16px;white-space:nowrap;padding:0 10px;display:flex!important;align-items:center;justify-content:center;border-radius:16px;background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.7);display:grid;place-items:center;padding:0}
-.roomlisten svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.roomlisten[aria-pressed=true]{background:#fff;color:#121821;border-color:#fff}
-.roomlisten:disabled{opacity:.35}
-.roombtn{flex:1;width:100%;font-size:22px;min-height:64px;border-radius:16px;background:#fff;color:#121821;border:0;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.roombtn{flex:1;width:100%;font-size:22px;min-height:62px;border-radius:16px;background:#fff;color:#121821;border:0;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .roombtn.stop{background:rgba(255,255,255,.18);color:#fff;box-shadow:none;border:2px solid rgba(255,255,255,.7)}
 .roombtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.about{max-width:560px;margin:0 auto;padding:0 20px 24px;font-size:14px;text-align:center;color:rgba(255,255,255,.85)}
-.about summary{font-size:14px;justify-content:center;min-height:36px;font-weight:400;text-decoration:underline}
-.about[open]{text-align:left}
-@media(prefers-reduced-motion:reduce){.bar i{transition:none}body.envmode{transition:none}.pulse.on{animation:none}}
+.roomlisten{flex:1;min-height:62px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;white-space:nowrap;padding:0 10px;border-radius:16px;background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.7)}
+.roomlisten svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.roomlisten[aria-pressed=true]{background:#fff;color:#121821;border-color:#fff}
+@media(prefers-reduced-motion:reduce){body{transition:none}.pulse.on,.msteps button.ping{animation:none}}
 
-/* help, guided steps, row explanations, intro */
-.helpbtn{display:none;min-height:36px;min-width:40px;padding:2px 10px;margin-left:auto;align-self:center;margin-bottom:4px;border-radius:50%;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);font-size:16px}
-body.envmode .helpbtn{display:block}
-body.envmode .lang{margin-left:6px}
-.rstep{font-size:15px;font-weight:700;letter-spacing:.02em;opacity:.85;background:rgba(255,255,255,.16);padding:4px 12px;border-radius:99px}
-.skip{background:transparent;border:0;color:#fff;text-decoration:underline;font-weight:400;font-size:15px;min-height:40px;opacity:.9}
-.fact{cursor:pointer}
-.fact:focus-visible{outline:3px solid #fff;outline-offset:2px}
-@keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}50%{box-shadow:0 0 0 6px rgba(255,255,255,0)}}
-.fact button.ping{animation:ping 1.6s ease-in-out infinite;background:rgba(255,255,255,.2)}
-.intro{position:fixed;inset:0;z-index:20;background:#2a3442;color:#fff;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}
+/* hearing profile chip (room, examples, settings) + listen mode toggle */
+.lrow{display:flex;gap:8px;justify-content:space-between;align-items:center;width:100%}
+.pchip{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 12px 0 10px;border-radius:99px;border:1.5px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:700;min-width:0;max-width:100%}
+.lrow .pchip{flex:1 1 auto}
+.pchip svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pchip .plbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pchip small{font-weight:400;opacity:.8;font-size:14px}
+.pchip i{font-style:normal;font-size:12px;opacity:.8}
+.lmode{display:flex;flex:none;background:rgba(0,0,0,.22);border-radius:99px;padding:3px}
+.lmode button{border:0;background:transparent;color:#fff;font-size:14px;min-height:34px;padding:0 10px;border-radius:99px;white-space:nowrap}
+.lmode button[aria-pressed=true]{background:#fff;color:#121821}
+.lrow:has(.lmode:not(.hide)) .pchip small{display:none}
+
+/* bottom sheet (hearing profile): same dark look as the rest */
+.sheet{position:fixed;inset:0;z-index:25;background:rgba(5,8,12,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheetbox{background:#222b37;color:#fff;width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));text-align:left}
+.sheethead{display:flex;justify-content:space-between;align-items:center}.sheethead h2{margin:0;font-size:22px}
+.sheetx{border:0;background:var(--card2);color:#fff;border-radius:99px;width:40px;height:40px;font-size:18px;padding:0}
+.sheetbox h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin:16px 0 6px}
+.sheetp{color:var(--mute);font-size:15px;margin:8px 0}
+.plist{display:grid;gap:6px}
+.plist button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%;min-height:48px;padding:8px 14px;border-radius:12px;font-size:16px}
+.plist button small{font-weight:400;color:var(--mute);font-size:14px;white-space:nowrap}
+.plist button[aria-current=true]{border-color:#fff;background:var(--card2)}
+.plist button[aria-current=true]::after{content:"✓";font-weight:800}
+.prow{display:flex;gap:6px}.prow>button:first-child{flex:1}
+.plist .pdel{flex:none;width:48px;justify-content:center;padding:0;color:var(--mute)}
+.aggrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.aggrid label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+.aggrid input{width:100%;padding:6px 8px;text-align:right}
+.profsave{display:flex;gap:8px;margin-top:10px}.profsave input{flex:1;min-width:0}
+
+/* intro (three cards) */
+.intro{position:fixed;inset:0;z-index:20;background:var(--slate);color:#fff;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}
 .icards{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .icards::-webkit-scrollbar{display:none}
 .icard{flex:0 0 100%;min-width:0;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 28px}
@@ -141,113 +169,30 @@ body.envmode .lang{margin-left:6px}
 .ibtns{display:flex;gap:10px;padding:0 20px;max-width:560px;width:100%;margin:0 auto}
 .ilink{background:transparent;color:#fff;border:0;font-weight:400;text-decoration:underline}
 .inext{flex:1;min-height:60px;font-size:20px;border-radius:16px;background:#fff;color:#121821;border:0}
-@media(prefers-reduced-motion:reduce){.fact button.ping{animation:none}}
 
-.lmode{display:flex;margin:10px auto 0;background:rgba(0,0,0,.22);border-radius:99px;padding:3px;width:max-content;max-width:100%}
-.lmode.hide{display:none}
-.lmode button{border:0;background:transparent;color:#fff;font-size:15px;min-height:36px;padding:0 14px;border-radius:99px;font-weight:600;white-space:nowrap}
-.lmode button[aria-pressed=true]{background:#fff;color:#121821}
-@media (max-height:620px){.lmode{margin-top:6px}.lmode button{min-height:30px;font-size:14px}}
-
-/* calibration page */
-.calstatus{display:inline-block;margin:6px 0 0;padding:6px 12px;border-radius:10px;background:var(--card,rgba(0,0,0,.05));font-weight:600}
-.calstatus.ok{background:#dff3e4;color:#14532d}.calstatus.no{background:#fff1d6;color:#6b4300}
-.calwrap{display:grid;gap:16px;max-width:640px}
-.calwrap h2{margin:0 0 8px;font-size:20px}
-.calsteps{padding-left:22px;margin:0}.calsteps li{margin:0 0 8px;line-height:1.45}
-.calapp{display:inline-block;font-weight:700;padding:10px 16px;border-radius:12px;background:var(--blue,#1f56c4);color:#fff;text-decoration:none}
-.calmeter{text-align:center}
-.calnum{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.calnum small{font-size:20px;font-weight:600;margin-left:6px;opacity:.7}
-.caladj{display:flex;gap:10px;justify-content:center;margin:14px 0 0}
-.caladj #cMinus,.caladj #cPlus{min-width:64px;min-height:56px;font-size:28px;font-weight:700}
-.caladj .go{min-height:56px;padding:0 22px}
-.calref{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:14px 0 0}.calref input{width:100px}
-.ical{display:inline-block;margin-top:10px;color:inherit;font-weight:600}
-.fact .nm{display:flex;align-items:center;min-width:0}
-.fact .nm>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.fact .nm button{flex:none;margin-left:6px;padding:2px 9px}
-@media (max-width:380px){.fact{gap:6px;padding:0 8px}.fact .vl{min-width:44px;font-size:12px}.fact .nm button{padding:2px 7px}}
-@media (max-width:380px){.roomlisten{font-size:15px;gap:6px;padding:0 6px}.roomlisten svg{width:22px;height:22px}}
-
-/* hearing profile chip + sheet */
-.lrow{display:flex;gap:8px;justify-content:center;align-items:center;margin:10px auto 0;max-width:100%;flex-wrap:nowrap}
-.lrow .lmode{margin:0;flex:none}
-.pchip{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 8px;border-radius:99px;border:1.5px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:600;min-width:0;max-width:100%}
-.pchip svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.pchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.pchip i{font-style:normal;font-size:12px;opacity:.8}
-@media (max-height:620px){.lrow{margin-top:6px}.pchip{min-height:30px;font-size:14px}}
-.sheet{position:fixed;inset:0;z-index:25;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center}
-.sheet.hide{display:none}
-.sheetbox{background:#fff;color:#121821;width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
-.sheethead{display:flex;justify-content:space-between;align-items:center}.sheethead h2{margin:0;font-size:22px}
-.sheetx{border:0;background:#eef1f5;color:#121821;border-radius:99px;width:40px;height:40px;font-size:18px;padding:0}
-.sheetbox h3{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#5b6573;margin:16px 0 6px}
-.sheetp{color:#4a5260;font-size:15px;margin:8px 0}
-.plist{display:grid;gap:6px}
-.plist button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%;min-height:48px;padding:8px 14px;border-radius:12px;border:1.5px solid #dde2ea;background:#fff;color:#121821;font-size:16px;font-weight:600}
-.plist button small{font-weight:400;color:#5b6573;font-size:14px;white-space:nowrap}
-.plist button[aria-current=true]{border-color:#1f56c4;background:#eaf1ff}
-.plist button[aria-current=true]::after{content:"✓";color:#1f56c4;font-weight:800}
-.sheetbox details{margin-top:16px}.sheetbox summary{font-weight:700;font-size:16px;cursor:pointer;min-height:40px;display:flex;align-items:center}
-.profsave{display:flex;gap:8px;margin-top:10px}.profsave input{flex:1;min-width:0}
-
-/* noise vs speech visuals */
-.vizsw{display:none;margin-left:6px;gap:2px;align-self:center;padding-bottom:4px}
-body.envmode .vizsw{display:flex}
-.vizsw button{min-height:36px;min-width:44px;padding:4px 8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;display:grid;place-items:center}
-.vizsw button[aria-pressed=true]{background:#fff;color:#121821;border-color:#fff}
-.vizsw svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tabbar .lang{display:none}
-.langcard{margin-bottom:16px}.langcard h2{margin:0 0 10px;font-size:18px}.langcard .lang{margin:0;display:flex;gap:8px}.langcard .lang button{min-height:44px;padding:6px 16px;font-size:15px;color:var(--ink);border-color:var(--line)}
-.viz{width:100%;max-width:420px;margin:10px auto 0;cursor:pointer}
-.viz svg{display:block;width:100%;height:auto;overflow:visible}
-.vleg{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;margin-top:4px}
-.vleg>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.vleg b{font-variant-numeric:tabular-nums}
-.vleg button,.vcols button{min-height:32px;padding:2px 10px;font-size:14px;background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6);border-radius:9px;font-weight:700}
-.vleg button.ping,.vcols button.ping{animation:ping 1.4s ease-in-out infinite}
-.vcols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center;font-size:14px;margin-top:4px}
-.vcols>span{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700}
-@media (max-height:620px){.viz svg{max-height:120px}}
-.vleg>span:nth-child(2):not(:last-child){white-space:normal;text-align:center;font-size:13px;opacity:.9;flex:1}
-.vizsw button{min-width:38px;padding:4px 6px}
-@media (max-width:400px){body.envmode .tabbar a{padding:10px 8px;font-size:14px}.vizsw button{min-width:34px}.vizsw svg{width:20px;height:20px}body.envmode .helpbtn{margin-left:auto}}
-
-/* while listening: graph on top using the free space, tips below, no headline */
-body.live .rhead,body.live #rPulse{display:none}
-body.live .rmid{justify-content:flex-start}
-body.live #viz{order:-1;margin-top:4px}
-body.live .rsub{margin-top:6px}
-.cbox{position:relative;border-radius:14px}
-.micdot{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:#ff9f1a;box-shadow:0 0 0 0 rgba(255,159,26,.7);animation:mic 1.6s ease-out infinite;z-index:1}
+/* fog view */
+.viz{width:100%;cursor:pointer}
+.cbox{position:relative;border-radius:14px;flex:1;min-height:150px;background:rgba(0,0,0,.14);overflow:hidden}
+.cbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.micdot{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:#ff9f1a;animation:mic 1.6s ease-out infinite;z-index:1}
 @keyframes mic{0%{box-shadow:0 0 0 0 rgba(255,159,26,.75)}70%{box-shadow:0 0 0 10px rgba(255,159,26,0)}100%{box-shadow:0 0 0 0 rgba(255,159,26,0)}}
 @media(prefers-reduced-motion:reduce){.micdot{animation:none}}
-body.vizc.live #viz{flex:1;display:flex;flex-direction:column;min-height:0}
-body.vizc .cbox{flex:1;min-height:150px;background:rgba(0,0,0,.14);overflow:hidden}
-body.vizc .cbox canvas{position:absolute;inset:0;width:100%;height:100%}
-
-/* fog view while listening: full-bleed graph from the very top of the screen, behind the transparent top bar */
-body.vizc.live .room{padding-top:0}
-body.vizc.live #viz{margin:calc(-1 * var(--navh, 58px)) -20px 0;max-width:none;width:calc(100% + 40px)}
-body.vizc.live .cbox{border-radius:0;background:rgba(0,0,0,.22)}
-body.vizc.live .vleg{padding:0 20px}
-
-/* background + speech rows: only in the fog view (A/B show them inside the visual) */
-body:not(.vizc) .cfact{display:none}
-.fact .slot{display:inline-flex}
-.fact .st .arr{width:15px;height:15px;margin:0 3px 0 5px;vertical-align:-2px}
-.fact .st .arr.up{fill:#3ddc84}.fact .st .arr.down{fill:#ffb84d}
-.fact .st .of{font-weight:500;opacity:.8}
-.fact .st .sw{font-weight:500;opacity:.85;font-size:14px}
-.rbtns+.lrow{margin:2px auto 0}
-.rbtns+.lrow{width:100%;justify-content:space-between}
-.rbtns+.lrow .pchip{flex:1 1 auto;justify-content:center}
-.rbtns+.lrow .lmode button{padding:0 11px}
-.rbtns+.lrow .pchip{padding:0 10px 0 8px;gap:5px}
-.rbtns+.lrow .pchip i{display:none}
-.rbtns+.lrow .lmode button{padding:0 10px;font-size:14px}
-/* fog graph always spans the whole browser width (phones and desktop); controls stay in a readable column */
-body.envmode{overflow-x:hidden}
-body.vizc.live #viz{width:100vw;max-width:none;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
-@media (min-width:700px){.room{max-width:720px}.viz{max-width:680px}}
+body:not(.live) .micdot{display:none}
+/* while listening: full-bleed graph from the very top of the screen (behind the "?"), verdict + tip below it */
+body.live #rPulse{display:none}
+body.live .rmid{justify-content:flex-start}
+body.live #viz{flex:1;display:flex;flex-direction:column;min-height:0;width:100vw;max-width:none;margin:calc(-10px - env(safe-area-inset-top)) calc(50% - 50vw) 0}
+body.live .cbox{border-radius:0;background:rgba(0,0,0,.22)}
+body.live .rhead{font-size:clamp(21px,5.6vw,30px);margin:10px 0 2px}
+body.live .vicon{min-width:28px;height:28px;font-size:15px}
+body:not(.live) #viz{flex:1;display:flex;flex-direction:column;max-height:220px}
+@media (max-width:380px){.fact{gap:6px;padding:0 8px}.fact .vl{min-width:44px;font-size:12px}.msteps button{font-size:15px;gap:5px;padding:0 4px}.roomlisten{font-size:15px;gap:6px;padding:0 6px}.roomlisten svg{width:22px;height:22px}}
+@media (max-height:700px){.fact{min-height:38px}.msteps button{min-height:42px}.roombtn,.roomlisten{min-height:56px}.room{gap:8px}}
+@media (min-width:700px){.room{max-width:640px}}
+/* keep the fog graph as large as possible while measuring */
+.micdot{right:auto;left:12px}
+body.live .room{gap:8px}
+body.live .facts{gap:5px}
+body.live .fact{min-height:38px}
+body.live .rsub{font-size:clamp(16px,4.2vw,19px)}
+@media (max-height:700px){body.live .fact{min-height:34px;font-size:15px}body.live .msteps button{min-height:40px}body.live .roombtn,body.live .roomlisten{min-height:52px}body.live .rhead{margin-top:6px}.pchip{min-height:36px}}
