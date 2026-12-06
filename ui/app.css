@@ -240,3 +240,10 @@ body:not(.vizc) .cfact{display:none}
 .fact .st .arr.up{fill:#3ddc84}.fact .st .arr.down{fill:#ffb84d}
 .fact .st .of{font-weight:500;opacity:.8}
 .fact .st .sw{font-weight:500;opacity:.85;font-size:14px}
+.rbtns+.lrow{margin:2px auto 0}
+.rbtns+.lrow{width:100%;justify-content:space-between}
+.rbtns+.lrow .pchip{flex:1 1 auto;justify-content:center}
+.rbtns+.lrow .lmode button{padding:0 11px}
+.rbtns+.lrow .pchip{padding:0 10px 0 8px;gap:5px}
+.rbtns+.lrow .pchip i{display:none}
+.rbtns+.lrow .lmode button{padding:0 10px;font-size:14px}
