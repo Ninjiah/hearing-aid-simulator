@@ -15,40 +15,36 @@
 <title>Ljudmiljö och hörapparat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=9b7097e4">
+<link rel="stylesheet" href="ui/app.css?v=32fb2330">
 </head>
 <body>
-<nav class="tabbar" aria-label="Sections"><div class="wrap">
-<a href="#environment" id="tab-env" data-t="tabEnv"></a>
-<a href="#simulate" id="tab-sim" data-t="tabSim"></a>
-<button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button><div class="vizsw" id="vizSw" role="group" data-ta="vizAria"><button data-viz="a" data-ta="vizA"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8.5" width="19" height="7" rx="2.5"/><path d="M11 8.5v7" stroke-width="3.5"/><path d="M8 8.5v7"/></svg></button><button data-viz="b" data-ta="vizB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg></button><button data-viz="c" data-ta="vizC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13V5M10 13V3M14 13V7M18 13V4"/><path d="M2 16c3-2 5 2 8 0s5 2 8 0 3 1 4 0M2 20c3-2 5 2 8 0s5 2 8 0 3 1 4 0"/></svg></button></div>
-</div></nav>
+<header class="topbar"><button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button></header>
 
 <!-- ================= ROOM TAB ================= -->
 <main id="t-env" class="room">
   <div class="rmid" aria-live="polite">
-    <div class="rstep hide" id="rStep"></div>
-    <div class="rnum hide" id="rNum">–</div>
     <div class="pulse" id="rPulse"></div>
-    <h2 class="rhead" id="rHead"></h2>
+    <div class="viz hide" id="viz" role="button" tabindex="0"><div class="cbox"><canvas id="fogCv"></canvas><span class="micdot"></span></div></div>
+    <h2 class="rhead"><span class="vicon hide" id="rIcon" aria-hidden="true"></span><span id="rHead"></span></h2>
     <p class="rsub" id="rSub"></p>
-    <div class="viz hide" id="viz" role="button" tabindex="0"></div>
-    <button class="skip hide" id="eSkip" data-t="gSkip"></button>
   </div>
-  <div class="hide" id="btnHold"><button id="eQuiet" data-t="quietBtn"></button><button id="eTalk" data-t="talkBtn"></button></div>
+  <div class="msteps hide" id="mSteps" role="group" data-ta="stepsAria">
+    <button id="eQuiet"><i>1</i><span data-t="quietBtn"></span></button><b aria-hidden="true">›</b>
+    <button id="eTalk"><i>2</i><span data-t="talkBtn"></span></button><b aria-hidden="true">›</b>
+    <button id="eClap"><i>3</i><span data-t="clapBtn"></span></button>
+  </div>
   <div class="facts hide" id="rFacts">
-    <div class="fact cfact" id="fNoise" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 15c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/></svg></i><span class="nm"><span data-t="fNoise"></span> <span class="slot" id="slotQ"></span></span><span class="st"></span><span class="vl"></span></div>
-    <div class="fact cfact" id="fSnr" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-5 4v-4H4z"/></svg></i><span class="nm"><span data-t="vSpeech"></span> <span class="slot" id="slotT"></span></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fNoise" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 15c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/></svg></i><span class="nm" data-t="fNoise"></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fSnr" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-5 4v-4H4z"/></svg></i><span class="nm" data-t="vSpeech"></span><span class="st"></span><span class="vl"></span></div>
     <div class="fact" id="fSharp" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></svg></i><span class="nm" data-t="fSharp"></span><span class="st"></span><span class="vl"></span></div>
-    <div class="fact" id="fRt" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><path d="M9 8.5a5 5 0 0 1 0 7M13 5.5a9 9 0 0 1 0 13M17 3a12.5 12.5 0 0 1 0 18"/></svg></i><span class="nm"><span data-t="fRt"></span> <button id="eClap" data-t="clapBtn"></button></span><span class="st"></span><span class="vl"></span></div>
+    <div class="fact" id="fRt" role="button" tabindex="0"><i class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><path d="M9 8.5a5 5 0 0 1 0 7M13 5.5a9 9 0 0 1 0 13M17 3a12.5 12.5 0 0 1 0 18"/></svg></i><span class="nm" data-t="fRt"></span><span class="st"></span><span class="vl"></span></div>
   </div>
   <div class="rbtns">
     <button id="eStart" class="roombtn" data-t="start"></button>
-    <button id="eListen" class="roomlisten" disabled aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg><span data-t="listenLbl"></span></button>
+    <button id="eListen" class="roomlisten" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg><span data-t="listenLbl"></span></button>
   </div>
-  <div class="lrow"><button class="pchip" id="profChip" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.6 1.4"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.4 2.4"/></svg><span id="profLbl"></span><i aria-hidden="true">▾</i></button><div class="lmode hide" id="lMode" role="group" data-ta="lModeAria"><button data-m="child" data-t="lmChild"></button><button data-m="aid" data-t="lmAid"></button></div></div>
+  <div class="lrow"><button class="pchip" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.6 1.4"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.2-1 1.6-1.4 2.4"/></svg><span class="plbl"></span><i aria-hidden="true">▾</i></button><div class="lmode hide" id="lMode" role="group" data-ta="lModeAria"><button data-m="child" data-t="lmChild"></button><button data-m="aid" data-t="lmAid"></button></div></div>
 </main>
-<details class="about" id="t-env-about"><summary data-t="aboutSum"></summary><p data-t="aboutTxt"></p><p><a href="#calibrate" data-t="calLink"></a></p></details>
 
 <div id="prof" class="sheet hide" role="dialog" aria-modal="true" aria-labelledby="profH">
   <div class="sheetbox">
@@ -59,34 +55,92 @@
     <details id="profNew"><summary data-t="profNewSum"></summary>
       <p class="sheetp" data-t="agEnterHelp"></p>
       <div class="aggrid" id="profGrid"></div>
-      <div class="profsave"><input id="profName" data-tp="agNamePh" maxlength="40"><button id="profSaveBtn" class="go" data-t="profSaveUse"></button></div>
+      <div class="profsave"><input type="text" id="profName" data-tp="agNamePh" maxlength="40"><button id="profSaveBtn" class="go" data-t="profSaveUse"></button></div>
       <p class="sheetp" id="profMsg" aria-live="polite"></p>
     </details>
-    <p class="sheetp"><a href="#simulate" id="profSim" data-t="profSimLink"></a></p>
   </div>
 </div>
 <div id="intro" class="intro hide" role="dialog" aria-modal="true" aria-labelledby="i1h">
   <div class="icards" id="icards">
     <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="22" y="78" width="76" height="8" rx="4"/><rect x="44" y="30" width="32" height="50" rx="6"/><circle cx="60" cy="72" r="2.5" fill="currentColor"/><path d="M84 40a14 14 0 0 1 0 20M92 34a22 22 0 0 1 0 32"/></svg><h2 id="i1h" data-t="intro1H"></h2><p data-t="intro1P"></p></section>
-    <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="38"/><path d="M60 36v24l16 10"/></svg><h2 data-t="intro2H"></h2><p data-t="intro2P"></p></section>
-    <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="30" cy="60" r="14" fill="#6ea2ff" stroke="none"/><circle cx="60" cy="60" r="14" fill="#ffd27a" stroke="none"/><circle cx="90" cy="60" r="14" fill="#ff9aa8" stroke="none"/></svg><h2 data-t="intro3H"></h2><p data-t="intro3P"></p><a href="#calibrate" class="ical" id="iCal" data-t="calLink"></a></section>
+    <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="30" cy="60" r="15" fill="#1f56c4"/><circle cx="60" cy="60" r="15" fill="#a86a00"/><circle cx="90" cy="60" r="15" fill="#b3172f"/></svg><h2 data-t="intro2H"></h2><p data-t="intro2P"></p></section>
+    <section class="icard"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M26 74V62a34 34 0 0 1 68 0v12"/><rect x="20" y="70" width="18" height="28" rx="6"/><rect x="82" y="70" width="18" height="28" rx="6"/></svg><h2 data-t="intro3H"></h2><p data-t="intro3P"></p></section>
   </div>
   <div class="idots" id="idots"><i></i><i></i><i></i></div>
   <div class="ibtns"><button id="iSkip" class="ilink" data-t="introSkip"></button><button id="iNext" class="inext" data-t="introNext"></button></div>
 </div>
 
+<!-- ================= LISTENING EXAMPLES TAB ================= -->
+<main id="t-sim" class="page hide">
+  <h1 data-t="exH1"></h1>
+  <p class="lede" data-t="exLede"></p>
+  <div class="grid">
+    <section class="card" aria-labelledby="ag-h">
+      <div class="cardhead"><h2 id="ag-h" data-t="profH"></h2><button class="pchip" aria-haspopup="dialog"><span class="plbl"></span><i aria-hidden="true">▾</i></button></div>
+      <div class="fig" id="agfig"><svg id="ag" role="img" data-ta="agAria"></svg></div>
+      <div class="legend"><span><i style="background:var(--red)"></i><span data-t="lgThr"></span></span><span><i style="background:var(--blue)"></i><span data-t="lgSound"></span></span></div>
+      <p class="small" data-t="hlHelp"></p>
+    </section>
+    <section class="card" aria-labelledby="ls-h">
+      <h2 id="ls-h" data-t="listenH"></h2>
+      <div class="seg" role="tablist">
+        <button class="on" data-src="scene" role="tab" data-t="srcScene"></button>
+        <button data-src="file" role="tab" data-t="srcFile"></button>
+      </div>
+      <div id="p-scene" class="scenes"></div>
+      <div id="p-file" class="hide">
+        <input type="file" id="file" accept="audio/*,video/*" data-ta="fileAria">
+        <label class="small" for="flevel" data-t="flevelLabel"></label>
+        <select id="flevel"><option value="55" data-t="lv55"></option><option value="65" selected data-t="lv65"></option><option value="72" data-t="lv72"></option><option value="80" data-t="lv80"></option></select>
+        <p class="small" data-t="fileLocal"></p>
+      </div>
+      <div class="modes" role="radiogroup" data-ta="modesAria">
+        <button data-mode="normal" class="on"><b data-t="mNormal"></b><span data-t="mNormalS"></span></button>
+        <button data-mode="unaided"><b data-t="mUnaided"></b><span data-t="mUnaidedS"></span></button>
+        <button data-mode="aided"><b data-t="mAided"></b><span data-t="mAidedS"></span></button>
+        <button data-mode="haout"><b data-t="mHaout"></b><span data-t="mHaoutS"></span></button>
+      </div>
+      <button id="play" class="go wide" data-t="play"></button>
+      <label class="small" for="vol" data-t="volLabel"></label>
+      <input type="range" id="vol" min="-20" max="12" step="1" value="0">
+      <div class="status" id="status" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+
+<!-- ================= SETTINGS TAB ================= -->
+<main id="t-set" class="page narrow hide">
+  <h1 data-t="setH1"></h1>
+  <section class="card"><h2 data-t="langH"></h2><div class="seg lang" role="group" aria-label="Language"><button data-lang="sv" lang="sv">Svenska</button><button data-lang="en" lang="en">English</button></div></section>
+  <section class="card">
+    <div class="cardhead"><h2 data-t="profH"></h2><button class="pchip" aria-haspopup="dialog"><span class="plbl"></span><i aria-hidden="true">▾</i></button></div>
+    <p class="small" data-t="setHearP"></p>
+    <h3 data-t="fitLabel"></h3>
+    <div class="seg" id="rule" role="radiogroup" data-ta="fitLabel"><button data-rule="dsl"><b data-t="fitChild"></b><span data-t="fitChildS"></span></button><button data-rule="nal"><b data-t="fitAdult"></b><span data-t="fitAdultS"></span></button></div>
+    <details><summary data-t="fitDetH"></summary><p class="small" data-t="fitDetP"></p><div class="scroll"><table id="fitTab"></table></div></details>
+  </section>
+  <section class="card">
+    <h2 data-t="setMicH"></h2>
+    <p class="calstatus" id="sCal"></p>
+    <a class="btnlink" href="#calibrate" data-t="calLink"></a>
+  </section>
+  <section class="card">
+    <h2 data-t="aboutSum"></h2>
+    <p data-t="aboutTxt"></p>
+    <details><summary data-t="howH"></summary><p data-th="how1"></p><p data-th="how2"></p><p data-th="how3"></p><p data-th="how4"></p><p data-th="how5"></p><p data-th="how6"></p></details>
+  </section>
+</main>
+
 <!-- ================= CALIBRATION PAGE ================= -->
-<div id="t-cal" class="hide">
-<header class="band top"><div class="wrap">
-<h1 data-t="calH1"></h1>
-<p class="lede" data-t="calLede"></p>
-<p class="calstatus" id="cStatus"></p>
-</div></header>
-<main class="band"><div class="wrap calwrap">
+<main id="t-cal" class="page narrow hide">
+  <p><a href="#settings" class="calback" data-t="calBack"></a></p>
+  <h1 data-t="calH1"></h1>
+  <p class="lede" data-t="calLede"></p>
+  <p class="calstatus" id="cStatus"></p>
   <section class="card">
     <h2 data-t="calAppH"></h2>
     <p data-t="calAppP"></p>
-    <p><a class="calapp" href="https://apps.apple.com/app/id1096545820" target="_blank" rel="noopener" data-t="calAppLink"></a></p>
+    <p><a class="btnlink" href="https://apps.apple.com/app/id1096545820" target="_blank" rel="noopener" data-t="calAppLink"></a></p>
     <p class="small" data-t="calAppNote"></p>
   </section>
   <section class="card">
@@ -101,129 +155,20 @@
     <p class="small" id="cInfo"></p>
     <div class="caladj"><button id="cSave" class="go" data-t="calSave"></button><button id="cReset" data-t="calReset"></button></div>
   </section>
-  <p><a href="#" class="calback" data-t="calBack"></a></p>
-</div></main>
-</div>
+</main>
 
-<!-- ================= SIMULATOR TAB ================= -->
-<div id="t-sim" class="hide">
-<header class="band top"><div class="wrap">
-<h1 data-t="simH1"></h1>
-<p class="lede" data-t="simLede"></p>
-</div></header>
-
-<main class="band"><div class="wrap">
-<section class="card langcard"><h2 data-t="langH"></h2><div class="lang" role="group" aria-label="Language"><button data-lang="sv" lang="sv">Svenska</button><button data-lang="en" lang="en">English</button></div></section>
-<div class="grid">
-  <section class="card" aria-labelledby="ag-h">
-    <div class="row" style="justify-content:space-between">
-      <h2 id="ag-h" data-t="hlH"></h2>
-      <select id="preset" data-ta="presetAria"></select>
-    </div>
-    <p class="small" data-t="hlHelp"></p>
-    <div class="fig" id="agfig"><svg id="ag" role="img" data-ta="agAria"></svg></div>
-    <div class="legend"><span><i style="background:var(--red)"></i><span data-t="lgThr"></span></span><span><i style="background:var(--blue)"></i><span data-t="lgSound"></span></span><span><i style="background:var(--mute);opacity:.4;height:10px"></i><span data-t="lgNormal"></span></span></div>
-    <details class="agedit" id="agEdit">
-      <summary data-t="agEnter"></summary>
-      <p class="small" data-t="agEnterHelp"></p>
-      <div class="aggrid" id="agGrid"></div>
-      <div class="row" style="margin-top:10px"><input type="text" id="agName" maxlength="40" data-tp="agNamePh" style="flex:1;min-width:160px"><button id="agSave" class="go" data-t="agSave"></button></div>
-      <div class="row" style="margin-top:6px"><span class="small" id="agMsg" aria-live="polite"></span><button id="agDel" class="hide" data-t="agDel"></button></div>
-      <p class="small" data-t="agLocal"></p>
-    </details>
-    <label class="small" for="rule" data-t="fitLabel"></label>
-    <select id="rule"><option value="dsl" data-t="fitDsl"></option><option value="nal" data-t="fitNal"></option></select>
-  </section>
-
-  <section class="card" aria-labelledby="ls-h">
-    <h2 id="ls-h" data-t="listenH"></h2>
-    <div class="tabs" role="tablist">
-      <button class="on" data-src="scene" role="tab" data-t="srcScene"></button>
-      <button data-src="file" role="tab" data-t="srcFile"></button>
-      <button data-src="live" role="tab" data-t="srcLive"></button>
-    </div>
-    <div id="p-scene" class="scenes"></div>
-    <div id="p-file" class="hide">
-      <input type="file" id="file" accept="audio/*,video/*" data-ta="fileAria">
-      <label class="small" for="flevel" data-t="flevelLabel"></label>
-      <select id="flevel"><option value="55" data-t="lv55"></option><option value="65" selected data-t="lv65"></option><option value="72" data-t="lv72"></option><option value="80" data-t="lv80"></option></select>
-      <p class="small" data-t="fileLocal"></p>
-    </div>
-    <div id="p-live" class="hide">
-      <p class="small" data-t="liveHelp"></p>
-      <div class="row"><button id="liveBtn" class="go" data-t="micStart"></button>
-      <label class="row small" style="margin:0"><input type="checkbox" id="monitor" style="width:22px;height:22px"> <span data-t="monitor"></span></label></div>
-      <p class="note" data-t="headphones"></p>
-    </div>
-
-    <div class="modes" role="radiogroup" data-ta="modesAria">
-      <button data-mode="normal" class="on"><b data-t="mNormal"></b><span data-t="mNormalS"></span></button>
-      <button data-mode="unaided"><b data-t="mUnaided"></b><span data-t="mUnaidedS"></span></button>
-      <button data-mode="aided"><b data-t="mAided"></b><span data-t="mAidedS"></span></button>
-      <button data-mode="haout"><b data-t="mHaout"></b><span data-t="mHaoutS"></span></button>
-    </div>
-    <div class="row"><button id="play" class="go" style="flex:1" data-t="play"></button></div>
-    <label class="small" for="vol" data-t="volLabel"></label>
-    <input type="range" id="vol" min="-20" max="12" step="1" value="0">
-    <div class="status" id="status" aria-live="polite"></div>
-  </section>
-</div>
-</div></main>
-
-<section class="band" style="background:var(--card)" aria-labelledby="sc-h"><div class="wrap">
-  <h2 id="sc-h" data-t="scH"></h2>
-  <p class="small" id="scfrom" data-t="scFrom0"></p>
-  <div class="score">
-    <div>
-      <div class="big" id="sTotal">–</div>
-      <div class="grade" id="sGrade" data-t="notMeasured"></div>
-      <p class="small" style="margin-top:8px" data-t="scExplain"></p>
-      <div id="check" class="hide">
-        <h3 style="margin-top:14px" data-t="checkH"></h3>
-        <div class="steps" id="steps">
-          <div class="step" data-s="quiet" data-t="step1"></div>
-          <div class="step" data-s="talk" data-t="step2"></div>
-          <div class="step" data-s="clap" data-t="step3"></div>
-        </div>
-        <div class="row"><button id="checkBtn" class="go" data-t="checkBtn"></button></div>
-        <label class="small" for="calRead" data-t="calLabel"></label>
-        <div class="row"><input type="number" id="calRead" placeholder="dB(A)" style="width:110px" data-ta="calAria"><button id="calBtn" data-t="calBtn"></button><span class="small" id="calInfo"></span></div>
-        <a class="small" href="#calibrate" data-t="calGuide"></a>
-      </div>
-    </div>
-    <div>
-      <div class="meter"><div class="lab"><span data-t="fNoise"></span><b id="mNoise">–</b></div><div class="bar"><i id="bNoise" style="width:0"></i></div><div class="small" data-t="aimNoise"></div></div>
-      <div class="meter"><div class="lab"><span data-t="fSnr"></span><b id="mSnr">–</b></div><div class="bar"><i id="bSnr" style="width:0"></i></div><div class="small" data-t="aimSnr"></div></div>
-      <div class="meter"><div class="lab"><span data-t="fRtLong"></span><b id="mRt">–</b></div><div class="bar"><i id="bRt" style="width:0"></i></div><div class="small" data-t="aimRt"></div></div>
-      <div class="meter"><div class="lab"><span data-t="siiLabel"></span><b id="mSii">–</b></div><div class="bar"><i id="bSii" style="width:0;background:var(--red)"></i></div><div class="small" id="mSiiUn" data-t="siiNote"></div></div>
-    </div>
-    <div>
-      <h3 data-t="helpH"></h3>
-      <ol class="tips" id="tips"><li class="small" data-t="tipsLater"></li></ol>
-    </div>
-  </div>
-  <p class="note" style="margin-top:18px" data-t="estNote"></p>
-</div></section>
-
-<section class="band"><div class="wrap">
-<details>
-  <summary data-t="fitDetH"></summary>
-  <p class="small" data-t="fitDetP"></p>
-  <div class="scroll"><table id="fitTab"></table></div>
-</details>
-<details>
-  <summary data-t="howH"></summary>
-  <p data-th="how1"></p><p data-th="how2"></p><p data-th="how3"></p><p data-th="how4"></p><p data-th="how5"></p><p data-th="how6"></p>
-</details>
-</div></section>
-</div>
+<nav class="tabbar" aria-label="Sections">
+<a href="#environment" id="tab-env"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg><span data-t="tabEnv"></span></a>
+<a href="#examples" id="tab-sim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg><span data-t="tabEx"></span></a>
+<a href="#settings" id="tab-set"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span data-t="tabSet"></span></a>
+</nav>
 
 <!-- engine (no UI) -->
 <script src="engine/dsp.js?v=68063e4f"></script>
 <script src="engine/engine.js?v=20f965dd"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=41577ba0"></script>
+<script src="ui/i18n.js?v=bdc1674c"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=f68aea32"></script>
+<script src="ui/app.js?v=2580b57e"></script>
 </body>
 </html>
