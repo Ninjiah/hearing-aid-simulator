@@ -247,3 +247,7 @@ body:not(.vizc) .cfact{display:none}
 .rbtns+.lrow .pchip{padding:0 10px 0 8px;gap:5px}
 .rbtns+.lrow .pchip i{display:none}
 .rbtns+.lrow .lmode button{padding:0 10px;font-size:14px}
+/* fog graph always spans the whole browser width (phones and desktop); controls stay in a readable column */
+body.envmode{overflow-x:hidden}
+body.vizc.live #viz{width:100vw;max-width:none;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
+@media (min-width:700px){.room{max-width:720px}.viz{max-width:680px}}
