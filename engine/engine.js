@@ -72,18 +72,20 @@
     mic.label = label; mic.bluetoothInput = BT.test(label);
     return stream;
   }
-  // runs fn(calibratedBlock) for every mic block; returns a stop() function
+  // runs fn(calibratedBlock) for every mic block; fn returns what to play: null, one array, or [left, right]. Returns a stop() function
+  // left/right audiograms: hlR null = same as left
+  const earsOf = (hl, hlR) => [hl, hlR && hlR.join() !== hl.join() ? hlR : hl];
+  const sameEars = (hl, hlR) => !hlR || hlR.join() === hl.join();
   function micTap(stream, size, fn, toOutput) {
-    const ctx = audio.ctx, sp = ctx.createScriptProcessor(size, 1, 1);
+    const ctx = audio.ctx, sp = ctx.createScriptProcessor(size, 1, 2);
     let sink = toOutput;
     if (!sink) { sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination); }
     sp.onaudioprocess = ev => {
       audio.lastBlock = Date.now();
       const inp = ev.inputBuffer.getChannelData(0), k = 10 ** ((audio.cal - 100) / 20), x = new Float32Array(inp.length);
       for (let i = 0; i < x.length; i++) x[i] = inp[i] * k;
-      const out = ev.outputBuffer.getChannelData(0);
-      const y = fn(x);
-      if (y) for (let i = 0; i < out.length; i++) out[i] = y[i]; else out.fill(0);
+      const y = fn(x); // null, one array (both ears) or [left, right]
+      for (let c = 0; c < 2; c++) { const out = ev.outputBuffer.getChannelData(c), v = y && (Array.isArray(y) ? y[c] : y); if (v) out.set(v.subarray ? v.subarray(0, out.length) : v); else out.fill(0); }
     };
     let src = ctx.createMediaStreamSource(stream);
     src.connect(sp); sp.connect(sink);
@@ -199,10 +201,14 @@
       const stopTap = this._tap = micTap(stream, 2048, x => {
         an.push(x);
         const L = this._listen; if (!L) return null;
-        if (!L.ha) { L.ha = makeHearingAid(fs, L.hl, { rule: L.rule }); L.hs = makeHearingLoss(fs, L.hl); }
-        const y = L.ha.process(x);
-        if (L.mode === 'aid') { for (let i = 0; i < y.length; i++) y[i] *= AID_TRIM; return y; } // hearing aid output, level-matched
-        return L.hs.process(y); // perceived: hearing aid output through the simulated hearing loss
+        if (!L.ha) { const E = sameEars(L.hl, L.hlR) ? [L.hl] : earsOf(L.hl, L.hlR); L.ha = E.map((h, i) => makeHearingAid(fs, h, { rule: L.rule, seed: 12345 + i * 7919 })); L.hs = E.map(h => makeHearingLoss(fs, h)); }
+        // one hearing aid per ear when the ears differ (the mic is mono, so both ears get the same sound in)
+        const out = L.ha.map((ha, e) => {
+          const y = ha.process(x);
+          if (L.mode === 'aid') { const z = new Float32Array(y.length); for (let i = 0; i < y.length; i++) z[i] = y[i] * AID_TRIM; return z; } // hearing aid output, level-matched
+          return L.hs[e].process(y).slice(); // perceived: hearing aid output through the simulated hearing loss
+        });
+        return out.length === 1 ? out[0] : out;
       }, audio.master);
       if (this._keep) this._keep.stop();
       this._keep = keepBuiltIn(stopTap);
@@ -227,7 +233,7 @@
     stop() { if (!this._stop) return; this._stop(); this._stop = null; this._keep = null; this._listen = null; this._g = null; this.emit('listen', { on: false }); this._set('idle'); }
     // play the room live as a hearing aid user perceives it (headphones!). Playback goes through the capped output.
     setListen(on, opt = {}) {
-      this._listen = on && this._stop ? { hl: (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice(), rule: opt.rule || store.get('rule', 'dsl'), mode: opt.mode || store.get('listenMode', 'child') } : null;
+      this._listen = on && this._stop ? { hl: (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice(), hlR: opt.audiogram ? opt.audiogramR || null : store.get('hlR', null), rule: opt.rule || store.get('rule', 'dsl'), mode: opt.mode || store.get('listenMode', 'child') } : null;
       if (this._listen && audio.master) audio.master.gain.setTargetAtTime(PLAY * 10 ** ((opt.volumeDb || 0) / 20), audio.ctx.currentTime, 0.03);
       if (this._listen && this._keep) setTimeout(() => this._keep && this._keep.attempt(), 1200);
       this.emit('listen', { on: !!this._listen });
@@ -349,11 +355,15 @@
     constructor(opt = {}) {
       super();
       this.hl = (opt.audiogram || store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70])).slice();
+      this.hlR = opt.audiogram ? opt.audiogramR || null : store.get('hlR', null); // right ear; null = same as left
+      if (this.hlR && sameEars(this.hl, this.hlR)) this.hlR = null;
       this.rule = opt.rule || store.get('rule', 'dsl');
       this.mode = 'normal'; this.vol = 0; this.clip = null; this.players = null; this.playing = false; this.live = null; this.checking = null;
     }
     // ----- settings -----
-    setAudiogram(hl) { this.hl = hl.slice(); store.set('hl', this.hl); this._changed(); }
+    // hl: left ear (or both ears), hlR: right ear (omit or null = same as left)
+    setAudiogram(hl, hlR) { this.hl = hl.slice(); this.hlR = sameEars(hl, hlR) ? null : hlR.slice(); store.set('hl', this.hl); store.set('hlR', this.hlR); this._changed(); }
+    get ears() { return earsOf(this.hl, this.hlR); }
     setRule(rule) { this.rule = rule; store.set('rule', rule); this._changed(); }
     setVolume(db) { this.vol = db; if (audio.master) audio.master.gain.setTargetAtTime(PLAY * 10 ** (db / 20), audio.ctx.currentTime, 0.03); }
     setMode(m) {
@@ -400,21 +410,27 @@
       this.emit('status', { key: 'stLoaded', vars: { source } });
       this.emit('processed', {});
     }
+    // every version as [left ear, right ear] (the same array twice when both ears have the same audiogram)
     _process(x, fs) {
-      const N = 512, hop = 128;
-      const ha = makeHearingAid(fs, this.hl, { rule: this.rule }), hl1 = makeHearingLoss(fs, this.hl), hl2 = makeHearingLoss(fs, this.hl);
-      const pad = new Float32Array(x.length + 2 * N); pad.set(x);
-      const haOut = new Float32Array(pad.length), lvIn = [], lvOut = [];
-      for (let i = 0; i < pad.length; i += hop) {
-        haOut.set(ha.process(pad.subarray(i, i + hop)), i);
-        lvIn.push(Float32Array.from(ha.levelsIn)); lvOut.push(Float32Array.from(ha.levelsOut));
-      }
-      const un = hl1.process(pad), ai = hl2.process(haOut);
+      const N = 512, hop = 128, ears = sameEars(this.hl, this.hlR) ? [this.hl] : this.ears;
       const cut = (a, d) => a.slice(d, d + x.length);
-      const out = { normal: x, unaided: cut(un, N), haout: cut(haOut, N), aided: cut(ai, 2 * N) };
-      const rms = a => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length) + 1e-12;
-      const k = rms(x) / rms(out.haout); out.haout = out.haout.map(v => v * k);
-      return { out, lvIn: lvIn.slice(2), lvOut: lvOut.slice(2), hop, fs, layout: ha.layout, presc: ha.presc };
+      const per = ears.map((hl, e) => {
+        const ha = makeHearingAid(fs, hl, { rule: this.rule, seed: 12345 + e * 7919 }), hl1 = makeHearingLoss(fs, hl), hl2 = makeHearingLoss(fs, hl);
+        const pad = new Float32Array(x.length + 2 * N); pad.set(x);
+        const haOut = new Float32Array(pad.length), lvIn = [], lvOut = [];
+        for (let i = 0; i < pad.length; i += hop) {
+          haOut.set(ha.process(pad.subarray(i, i + hop)), i);
+          lvIn.push(Float32Array.from(ha.levelsIn)); lvOut.push(Float32Array.from(ha.levelsOut));
+        }
+        return { ha, lvIn, lvOut, unaided: cut(hl1.process(pad), N), haout: cut(haOut, N), aided: cut(hl2.process(haOut), 2 * N) };
+      });
+      const two = k => per.length === 1 ? [per[0][k], per[0][k]] : [per[0][k], per[1][k]];
+      const out = { normal: [x, x], unaided: two('unaided'), haout: two('haout'), aided: two('aided') };
+      const ms = a => a.reduce((s, v) => s + v * v, 0) / a.length;
+      const k = Math.sqrt((ms(x) * 2) / (ms(out.haout[0]) + ms(out.haout[1]) + 1e-24)); // one gain for both ears keeps the level difference
+      out.haout = per.length === 1 ? (a => [a, a])(out.haout[0].map(v => v * k)) : out.haout.map(a => a.map(v => v * k));
+      const p0 = per[0];
+      return { out, lvIn: p0.lvIn.slice(2), lvOut: p0.lvOut.slice(2), hop, fs, layout: p0.ha.layout, presc: p0.ha.presc };
     }
     // ----- playback (all four versions play in sync; setMode crossfades) -----
     play() {
@@ -423,7 +439,7 @@
       if (!this.players) {
         const p = {};
         for (const m of MODES) {
-          const b = audio.ctx.createBuffer(1, this.clip.x.length, this.clip.fs); b.copyToChannel(this.clip.res.out[m], 0);
+          const b = audio.ctx.createBuffer(2, this.clip.x.length, this.clip.fs); b.copyToChannel(this.clip.res.out[m][0], 0); b.copyToChannel(this.clip.res.out[m][1], 1);
           p[m] = { buf: b, gain: audio.ctx.createGain() }; p[m].gain.gain.value = m === this.mode ? 1 : 0; p[m].gain.connect(audio.master);
         }
         this.players = p;
@@ -455,17 +471,22 @@
       let haRms = 1e-6, inRms = 1e-6;
       const live = this.live = {
         an, monitor: false, ha: null, u: null, a: null,
-        rebuild: () => { live.ha = makeHearingAid(fs, this.hl, { rule: this.rule }); live.u = makeHearingLoss(fs, this.hl); live.a = makeHearingLoss(fs, this.hl); }
+        rebuild: () => { // one hearing aid per ear when the ears differ
+          const E = sameEars(this.hl, this.hlR) ? [this.hl] : this.ears;
+          live.has = E.map((h, i) => makeHearingAid(fs, h, { rule: this.rule, seed: 12345 + i * 7919 })); live.us = E.map(h => makeHearingLoss(fs, h)); live.as = E.map(h => makeHearingLoss(fs, h)); live.ha = live.has[0];
+        }
       };
       live.rebuild();
       const stopTap = micTap(stream, 1024, x => {
         an.push(x);
-        const h = live.ha.process(x), un = live.u.process(x), ai = live.a.process(h);
-        let si = 0, sh = 0; for (let i = 0; i < x.length; i++) { si += x[i] * x[i]; sh += h[i] * h[i]; }
+        const per = live.has.map((ha, e) => { const h = ha.process(x).slice(); return { h, un: live.us[e].process(x).slice(), ai: live.as[e].process(h).slice() }; });
+        let si = 0, sh = 0; for (let i = 0; i < x.length; i++) si += x[i] * x[i];
+        per.forEach(p => { for (let i = 0; i < x.length; i++) sh += p.h[i] * p.h[i] / per.length; });
         inRms = 0.95 * inRms + 0.05 * si / x.length; haRms = 0.95 * haRms + 0.05 * sh / x.length;
         if (!live.monitor) return null;
-        const sel = { normal: x, unaided: un, aided: ai, haout: h }[this.mode], norm = this.mode === 'haout' ? Math.sqrt(inRms / haRms) : 1;
-        return norm === 1 ? sel : sel.map(v => v * norm);
+        const norm = this.mode === 'haout' ? Math.sqrt(inRms / haRms) : 1;
+        const sel = per.map(p => { const v = { normal: x, unaided: p.un, aided: p.ai, haout: p.h }[this.mode]; return norm === 1 ? v : v.map(q => q * norm); });
+        return sel.length === 1 ? sel[0] : sel;
       }, audio.master);
       live.iv = setInterval(() => { if (!this.checking) this.emit('score', { summary: an.summary(this.hl, this.rule), source: { kind: 'live' } }); }, 1000);
       live.stop = () => { stopTap(); clearInterval(live.iv); };
@@ -494,8 +515,14 @@
 
   // ======================================================================
   // RoomScene: an interactive room with sound sources, a talker and switchable acoustics, heard live in three modes.
-  // All sound files are prepared to 70 dB(A) at gain 1 (gen_sim_sounds.py); levels below are dB(A) at the listener.
-  // Signal model at the listener's ear / hearing aid mic:
+  // Binaural: every source has a direction (azimuth, degrees, 0 = straight ahead where the talker sits, + = right) and is
+  // rendered separately to each ear. Normal hearing ('clean') uses the browser's measured head-related filters (HRTF,
+  // head + outer ear). With hearing aids the sound is picked up by microphones behind the ears: a spherical head model
+  // (Brown & Duda 1998: head shadow + interaural delay, no outer-ear cues). Room reverb is decorrelated between the ears.
+  // Each ear has its own hearing aid and hearing loss (left/right audiograms).
+  // All sound files are prepared to 70 dB(A) at gain 1 (gen_sim_sounds.py); levels below are dB(A) at the listener
+  // (a frontal source gives this level at each ear).
+  // Signal model at each ear / hearing aid mic:
   //   useful   = talker direct sound + early reflections (< 50 ms)
   //   masking  = noise sources (direct + room reverb) + late talker reverb (> 50 ms)
   // Reverb level follows the diffuse-field theory: critical distance rc = 0.057 * sqrt(Q * V / RT60).
@@ -506,16 +533,19 @@
   // a few discrete early reflections (floor, walls, ceiling) plus a diffuse exponential tail whose highs die out
   // faster than the mids, as in a real furnished room. Scaled so its power gain is 1 in the 0.5-2 kHz speech region,
   // which keeps every source's calibrated level and makes the reverb level follow the room model, not the filter.
+  // A different seed gives the same room heard at the other ear (decorrelated tail, reflections a little shifted).
   function makeRoomIR(fs, rt, seed = 1) {
     const n = Math.round(fs * Math.min(2.5, rt * 1.4 + 0.05)), e50 = Math.round(fs * 0.05), d0 = Math.round(fs * 0.003);
-    let s = seed >>> 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
+    let s = (seed * 2654435761) >>> 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
     const h = new Float32Array(n); let y = 0;
     for (let i = d0; i < n; i++) {
       const t = i / fs, fc = 1800 + 10000 * Math.exp(-t / (0.45 * rt)), a = Math.exp(-2 * Math.PI * fc / fs);
       y = (1 - a) * rnd() + a * y; h[i] = y * Math.exp(-6.91 * t / rt) * (1 + 1.2 * (1 - a)); // (1 - a) term keeps mids level
     }
     let peak = 0; for (let i = d0; i < e50; i++) peak = Math.max(peak, Math.abs(h[i]));
-    [[4.5, 0.9], [7.2, -0.75], [9.8, 0.6], [13.5, -0.55], [17.6, 0.45], [23, -0.4], [29, 0.32], [37, -0.25]].forEach(([ms, g]) => {
+    const shift = seed === 1 ? 0 : 0.35; // ms: the other ear hears each reflection slightly earlier or later
+    [[4.5, 0.9], [7.2, -0.75], [9.8, 0.6], [13.5, -0.55], [17.6, 0.45], [23, -0.4], [29, 0.32], [37, -0.25]].forEach(([ms, g], k) => {
+      ms += k % 2 ? -shift : shift;
       const i = Math.round(fs * ms / 1000); if (i < n) h[i] += g * peak * 2.2 * Math.exp(-6.91 * (ms / 1000) / rt);
     });
     // power gain in the speech region -> 1
@@ -530,18 +560,31 @@
   }
   function pctl(a, p) { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.floor(p * (s.length - 1))))]; }
   const dbSum = arr => 10 * Math.log10(arr.reduce((s, v) => s + 10 ** (v / 10), 0) || 1e-12);
+  // pure-tone average 0.5-4 kHz (dB HL)
+  const pta = hl => [500, 1000, 2000, 4000].reduce((s, f) => s + hlAt(hl, f), 0) / 4;
+  // Binaural constants (see docs/ENGINE.md, "Binaural model"):
+  // - HRTF_CAL / BTE_CAL: gain so a frontal source gives its nominal dB(A) at each ear (measured, test/t4.js)
+  // - binaural interaction ("squelch", on top of the better ear): about 2-2.5 dB for noise at 90 degrees
+  //   (Bronkhorst & Plomp 1988, 1989). Aided listeners keep clearly less spatial benefit (Marrone et al. 2008:
+  //   bilaterally aided SRM a few dB at most; BTE mics without outer-ear cues and independent compression on each
+  //   side), and less with asymmetric hearing (Bronkhorst & Plomp 1989: 2.5 vs 4.2 dB ITD gain).
+  // - EAR_D: in noise, each dB of hearing loss costs about 1/3 dB of speech-to-noise ratio (Plomp 1986, distortion
+  //   term) - used only to compare the two ears of a hearing aid user, never to change the symmetric verdict.
+  const BIN = { HRTF_CAL: 1.27, BTE_CAL: 1.12, nh: 2.5, aided: 1.2, EAR_D: 1 / 3, head: 0.0875, c: 343 };
 
   class RoomScene extends Emitter {
-    // room: { volume (m3), rtRef (s, furnished), talkerDistance (m), sources: [{id, url|mp3, level (dB(A)), event?, every?, wind?, drift?}], talker: {url|mp3} }
+    // room: { volume (m3), rtRef (s, furnished), talkerDistance (m), sources: [{id, url|mp3, level (dB(A)), az (deg), event?, every?, wind?, drift?}], talker: {url|mp3} }
     constructor(room) {
       super(); this.room = room; this.mode = 'clean'; this.rt = room.rtRef || 0.4;
       this.on_ = {}; this.lv = {}; for (const s of room.sources) { this.on_[s.id] = false; this.lv[s.id] = s.level; }
       this.talker = { level: 60, facing: true, on: true };
-      this.hl = store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70]).slice(); this.rule = store.get('rule', 'dsl');
-      this.blocks = []; this.blockCount = 0; this.result = null; this._bufs = {}; this.g = null;
+      this.hl = store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70]).slice(); this.hlR = store.get('hlR', null); this.rule = store.get('rule', 'dsl');
+      this.blocks = []; this.blockCount = 0; this.result = null; this._bufs = {}; this.g = null; this.ear = 0;
     }
     get running() { return !!this.g; }
     isOn(id) { return !!this.on_[id]; }
+    // [left, right] audiograms; hlR null = both ears the same
+    get ears() { return [this.hl, this.hlR || this.hl]; }
     async _decode(item) {
       if (this._bufs[item.id]) return this._bufs[item.id];
       let ab;
@@ -551,58 +594,97 @@
     }
     async load(onProgress) { // decode every sound once; safe to call again
       await resume();
+      // the browser loads its HRTF data the first time an HRTF panner exists; ask early so the first seconds are not silent
+      if (!audio.hrtfWarm) { try { audio.hrtfWarm = new PannerNode(audio.ctx, { panningModel: 'HRTF' }); } catch (e) {} }
       const all = [...this.room.sources, Object.assign({ id: 'talker' }, this.room.talker)];
       let n = 0; await Promise.all(all.map(async it => { await this._decode(it); onProgress && onProgress(++n / all.length); }));
+    }
+    // mono in -> stereo out at the two ears, from direction az (degrees). Two paths, chosen by mode in _apply:
+    // own ears (browser HRTF) and behind-the-ear microphones (spherical head: shadow filter + delay per ear).
+    _spatial(az) {
+      const ctx = audio.ctx, fs = ctx.sampleRate, g = this.g, a = az * Math.PI / 180;
+      const inp = ctx.createGain(), out = ctx.createGain(); out.channelCount = 2; out.channelCountMode = 'explicit';
+      const pn = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'linear', refDistance: 1, maxDistance: 10000, rolloffFactor: 0 });
+      pn.positionX.value = Math.sin(a); pn.positionY.value = 0; pn.positionZ.value = -Math.cos(a);
+      const hG = ctx.createGain(); hG.gain.value = 0; inp.connect(pn); pn.connect(hG); hG.connect(out);
+      const mg = ctx.createChannelMerger(2), bG = ctx.createGain(); bG.gain.value = 0;
+      const w0 = BIN.c / BIN.head, K = 2 * fs, T0 = BIN.head / BIN.c;
+      [-1, 1].forEach((side, ch) => { // ch 0 = left ear (axis at -90 degrees), 1 = right ear
+        const th = Math.acos(Math.max(-1, Math.min(1, side * Math.sin(a)))); // angle between the source and this ear's axis
+        const al = 1.05 + 0.95 * Math.cos(th * 1.2); // Brown & Duda: alpha(theta), theta_min 150 degrees
+        const f = new IIRFilterNode(ctx, { feedforward: [al * K + w0, w0 - al * K], feedback: [K + w0, w0 - K] });
+        const d = ctx.createDelay(0.01); d.delayTime.value = T0 + (th < Math.PI / 2 ? -T0 * Math.cos(th) : T0 * (th - Math.PI / 2));
+        inp.connect(f); f.connect(d); d.connect(mg, 0, ch);
+      });
+      mg.connect(bG); bG.connect(out);
+      g.paths.push({ hG, bG });
+      return { inp, out };
     }
     async start() {
       if (this.g) return true;
       await healthyCtx(); await this.load();
-      const ctx = audio.ctx, fs = ctx.sampleRate, g = this.g = { srcs: {}, timers: [] };
-      const gain = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
-      g.u = gain(1); g.d = gain(1); g.r = gain(1); // useful speech, noise, late speech reverb
+      const ctx = audio.ctx, fs = ctx.sampleRate, g = this.g = { srcs: {}, timers: [], paths: [] };
+      const gain = (v, st) => { const n = ctx.createGain(); n.gain.value = v; if (st) { n.channelCount = 2; n.channelCountMode = 'explicit'; } return n; };
+      g.u = gain(1, 1); g.d = gain(1, 1); g.r = gain(1, 1); // useful speech, noise, late speech reverb (stereo: left, right ear)
       g.convE = ctx.createConvolver(); g.convL = ctx.createConvolver(); g.convN = ctx.createConvolver();
       for (const c of [g.convE, g.convL, g.convN]) c.normalize = false;
       g.convE.connect(g.u); g.convL.connect(g.r); g.convN.connect(g.d);
-      // talker: level -> [facing filter -> direct] + [reverb send -> early (useful) / late (masking)]
+      // talker straight ahead: level -> [facing filter -> direct, spatial] + [reverb send -> early (useful) / late (masking)]
       g.tLevel = gain(0); g.tShelf = ctx.createBiquadFilter(); g.tShelf.type = 'highshelf'; g.tShelf.frequency.value = 1200;
       g.tDirect = gain(0); g.tSendE = gain(0); g.tSendL = gain(0);
-      g.tLevel.connect(g.tShelf); g.tShelf.connect(g.tDirect); g.tDirect.connect(g.u);
+      const tsp = this._spatial(this.room.talkerAz || 0);
+      g.tLevel.connect(g.tShelf); g.tShelf.connect(g.tDirect); g.tDirect.connect(tsp.inp); tsp.out.connect(g.u);
       g.tLevel.connect(g.tSendE); g.tSendE.connect(g.convE); g.tLevel.connect(g.tSendL); g.tSendL.connect(g.convL);
       g.nSend = gain(1); g.nSend.connect(g.convN);
-      // one stereo bus into the processor: channel 0 = useful, channel 1 = masking
-      const mg = ctx.createChannelMerger(3); g.u.connect(mg, 0, 0); g.d.connect(mg, 0, 1); g.r.connect(mg, 0, 2);
-      const sp = g.sp = ctx.createScriptProcessor(2048, 3, 1);
-      sp.channelCountMode = 'explicit'; sp.channelCount = 3; sp.channelInterpretation = 'discrete'; mg.channelInterpretation = 'discrete';
+      // one 6-channel bus into the processor: [useful L, R, noise L, R, late reverb L, R]
+      const mg = ctx.createChannelMerger(6); mg.channelInterpretation = 'discrete';
+      [g.u, g.d, g.r].forEach((bus, k) => { const sp = ctx.createChannelSplitter(2); bus.connect(sp); sp.connect(mg, 0, 2 * k); sp.connect(mg, 1, 2 * k + 1); });
+      const sp = g.sp = ctx.createScriptProcessor(2048, 6, 2);
+      sp.channelCountMode = 'explicit'; sp.channelCount = 6; sp.channelInterpretation = 'discrete';
       mg.connect(sp); sp.connect(audio.master);
-      // analysis: two analyzers (useful, masking) on the acoustic signal at the listener
-      const anU = g.anU = new RoomAnalyzer(fs), anD = g.anD = new RoomAnalyzer(fs), anR = g.anR = new RoomAnalyzer(fs); anU.maxBlocks = anD.maxBlocks = anR.maxBlocks = 300;
+      // analysis: per ear, three analyzers (useful, masking, late reverb) on the acoustic signal at that ear
+      const mk = () => { const a = new RoomAnalyzer(fs); a.maxBlocks = 300; return a; };
+      g.an = [0, 1].map(() => ({ u: mk(), d: mk(), r: mk() }));
       this.blocks = []; this.blockCount = 0;
       let inR = 1e-6, haR = 1e-6;
       g.ha = null; g.hs = null;
       sp.onaudioprocess = ev => {
         audio.lastBlock = Date.now();
-        const u = ev.inputBuffer.getChannelData(0), d = ev.inputBuffer.getChannelData(1), r = ev.inputBuffer.getChannelData(2), out = ev.outputBuffer.getChannelData(0);
-        const n0 = anU.blockCount; anU.push(u); anD.push(d); anR.push(r);
-        for (let k = n0; k < anU.blockCount; k++) { // one combined block per 100 ms, for the fog's speech line
-          const at = an => an.blocks[an.blocks.length - 1 - (an.blockCount - 1 - k)], bu = at(anU), bd = at(anD), br = at(anR);
-          if (!bu || !bd || !br) continue;
-          this.blocks.push({ la: dbSum([bu.la, bd.la, br.la]), u: bu.la, d: bd.la, r: br.la }); this.blockCount++; if (this.blocks.length > 300) this.blocks.shift();
+        const ib = ev.inputBuffer, A = g.an, n0 = A[0].u.blockCount;
+        const xs = [0, 1].map(e => {
+          const u = ib.getChannelData(e), d = ib.getChannelData(2 + e), r = ib.getChannelData(4 + e);
+          A[e].u.push(u); A[e].d.push(d); A[e].r.push(r);
+          const x = new Float32Array(u.length); for (let i = 0; i < x.length; i++) x[i] = u[i] + d[i] + r[i]; return x;
+        });
+        for (let k = n0; k < A[0].u.blockCount; k++) { // one combined block per 100 ms and ear; the fog follows the better ear
+          const at = an => an.blocks[an.blocks.length - 1 - (an.blockCount - 1 - k)];
+          const ear = A.map(a => { const bu = at(a.u), bd = at(a.d), br = at(a.r); return bu && bd && br ? { la: dbSum([bu.la, bd.la, br.la]), u: bu.la, d: bd.la, r: br.la } : null; });
+          if (!ear[0] || !ear[1]) continue;
+          this.blocks.push(Object.assign({ L: ear[0], R: ear[1] }, ear[this.ear])); this.blockCount++; if (this.blocks.length > 300) this.blocks.shift();
         }
-        const x = new Float32Array(u.length); let si = 0; for (let i = 0; i < x.length; i++) { x[i] = u[i] + d[i] + r[i]; si += x[i] * x[i]; }
-        if (this.mode === 'clean') { out.set(x); return; }
-        if (!g.ha) { g.ha = makeHearingAid(fs, this.hl, { rule: this.rule }); g.hs = makeHearingLoss(fs, this.hl); }
-        const y = g.ha.process(x);
-        if (this.mode === 'aided') { out.set(g.hs.process(y)); return; }
-        let sh = 0; for (let i = 0; i < y.length; i++) sh += y[i] * y[i];
-        inR = 0.97 * inR + 0.03 * si / x.length; haR = 0.97 * haR + 0.03 * sh / y.length;
-        const k = Math.sqrt(inR / haR); for (let i = 0; i < y.length; i++) out[i] = y[i] * k; // aid output, level-matched to the room
+        const oL = ev.outputBuffer.getChannelData(0), oR = ev.outputBuffer.getChannelData(1);
+        if (this.mode === 'clean') { oL.set(xs[0]); oR.set(xs[1]); return; }
+        if (!g.ha) { const E = this.ears; g.ha = E.map((h, i) => makeHearingAid(fs, h, { rule: this.rule, seed: 12345 + i * 7919 })); g.hs = E.map(h => makeHearingLoss(fs, h)); }
+        const ys = xs.map((x, e) => g.ha[e].process(x));
+        if (this.mode === 'aided') { oL.set(g.hs[0].process(ys[0])); oR.set(g.hs[1].process(ys[1])); return; }
+        let si = 0, sh = 0; for (let e = 0; e < 2; e++) for (let i = 0; i < xs[e].length; i++) { si += xs[e][i] * xs[e][i]; sh += ys[e][i] * ys[e][i]; }
+        inR = 0.97 * inR + 0.03 * si; haR = 0.97 * haR + 0.03 * sh;
+        const k = Math.sqrt(inR / haR); for (let i = 0; i < oL.length; i++) { oL[i] = ys[0][i] * k; oR[i] = ys[1][i] * k; } // aid output, level-matched to the room, same gain both ears
       };
       // sources
       for (const s of this.room.sources) {
-        const lv = gain(0), dir = gain(1), snd = gain(s.wind ? 0 : 1);
-        lv.connect(dir); dir.connect(g.d); if (!s.wind) { lv.connect(snd); snd.connect(g.nSend); }
-        g.srcs[s.id] = { lv, dir, snd, node: null };
-        if (!s.event) { const b = ctx.createBufferSource(); b.buffer = this._bufs[s.id]; b.loop = true; b.connect(lv); b.start(ctx.currentTime + 0.05, Math.random() * b.buffer.duration); g.srcs[s.id].node = b; }
+        if (s.wind) { // wind noise exists only at the hearing aid microphones: independent at each ear, stronger on the fan's side
+          const lv = gain(0, 1), m = ctx.createChannelMerger(2), side = Math.sin((s.az || 0) * Math.PI / 180), wl = [];
+          [0, 1].forEach(ch => { const w = gain(Math.sqrt(2) * Math.sqrt(1 / (1 + 10 ** (((ch ? 1 : -1) * -side * 6) / 10)))); w.connect(m, 0, ch); wl.push(w); });
+          m.connect(lv); lv.connect(g.d);
+          const nodes = wl.map(w => { const b = ctx.createBufferSource(); b.buffer = this._bufs[s.id]; b.loop = true; b.connect(w); b.start(ctx.currentTime + 0.05, Math.random() * b.buffer.duration); return b; });
+          g.srcs[s.id] = { lv, nodes };
+          continue;
+        }
+        const lv = gain(0), dir = gain(1), snd = gain(1), spt = this._spatial(s.az || 0);
+        lv.connect(dir); dir.connect(spt.inp); spt.out.connect(g.d); lv.connect(snd); snd.connect(g.nSend);
+        g.srcs[s.id] = { lv, dir, snd, nodes: [] };
+        if (!s.event) { const b = ctx.createBufferSource(); b.buffer = this._bufs[s.id]; b.loop = true; b.connect(lv); b.start(ctx.currentTime + 0.05, Math.random() * b.buffer.duration); g.srcs[s.id].nodes.push(b); }
       }
       const tb = ctx.createBufferSource(); tb.buffer = this._bufs.talker; tb.loop = true; tb.connect(g.tLevel); tb.start(ctx.currentTime + 0.05); g.talk = tb;
       this._setIR(); this._apply(true);
@@ -617,7 +699,7 @@
       const g = this.g; if (!g) return;
       clearInterval(g.iv); clearInterval(g.drift); g.timers.forEach(clearTimeout);
       try { g.talk.stop(); } catch (e) {}
-      for (const id in g.srcs) try { g.srcs[id].node && g.srcs[id].node.stop(); } catch (e) {}
+      for (const id in g.srcs) g.srcs[id].nodes.forEach(b => { try { b.stop(); } catch (e) {} });
       g.sp.onaudioprocess = null; try { g.sp.disconnect(); } catch (e) {}
       this.g = null; this.emit('state', { running: false });
     }
@@ -628,24 +710,28 @@
     setTalker(opt) { Object.assign(this.talker, opt); this._apply(); }
     setRT(rt) { rt = Math.max(0.15, Math.min(2, rt)); if (Math.abs(rt - this.rt) < 0.005) return; this.rt = rt; this._setIR(); this._apply(); }
     setMode(m) { if (!RS_MODES.includes(m)) return; this.mode = m; this._apply(); this.emit('mode', { mode: m }); }
-    setHearing(hl, rule) { this.hl = hl.slice(); this.rule = rule || this.rule; if (this.g) this.g.ha = null; }
+    // hl: left ear (or both), hlR: right ear (null/undefined = same as left)
+    setHearing(hl, rule, hlR) { this.hl = hl.slice(); this.hlR = hlR && hlR.join() !== hl.join() ? hlR.slice() : null; this.rule = rule || this.rule; if (this.g) this.g.ha = null; }
     // ----- internals -----
     _rc(Q) { return 0.057 * Math.sqrt(Q * (this.room.volume || 50) / this.rt); }
     _setIR() {
       const g = this.g; if (!g) return;
-      const fs = audio.ctx.sampleRate, ir = makeRoomIR(fs, this.rt), mk = a => { const b = audio.ctx.createBuffer(1, a.length, fs); b.copyToChannel(a, 0); return b; };
-      g.convE.buffer = mk(ir.early); g.convL.buffer = mk(ir.late); g.convN.buffer = mk(ir.full); this._earlyShare = ir.earlyShare;
+      const fs = audio.ctx.sampleRate, irs = [makeRoomIR(fs, this.rt, 1), makeRoomIR(fs, this.rt, 2)];
+      const mk = k => { const n = Math.max(irs[0][k].length, irs[1][k].length), b = audio.ctx.createBuffer(2, n, fs); b.copyToChannel(irs[0][k], 0); b.copyToChannel(irs[1][k], 1); return b; };
+      g.convE.buffer = mk('early'); g.convL.buffer = mk('late'); g.convN.buffer = mk('full'); this._earlyShare = irs[0].earlyShare;
     }
     _apply(now) {
       const g = this.g; if (!g) return;
       const T = audio.ctx.currentTime, tc = now ? 0.001 : 0.08, set = (p, v) => p.setTargetAtTime(v, T, tc);
-      const rtRef = this.room.rtRef || 0.4, dist = this.room.talkerDistance || 1.5;
+      const rtRef = this.room.rtRef || 0.4, dist = this.room.talkerDistance || 1.5, clean = this.mode === 'clean';
+      // own ears (HRTF) or hearing aid microphones behind the ears
+      for (const p of g.paths) { set(p.hG.gain, clean ? BIN.HRTF_CAL : 0); set(p.bG.gain, clean ? 0 : BIN.BTE_CAL); }
       // noise: half of each source's energy is reverberant in the furnished room; reverberant energy grows with RT60
       const rev = Math.sqrt(0.5 * this.rt / rtRef), dir = Math.sqrt(0.5);
       set(g.nSend.gain, rev);
       for (const s of this.room.sources) {
-        const n = g.srcs[s.id], on = this.on_[s.id] && !(s.wind && this.mode === 'clean'); // wind noise exists only at the hearing aid microphone
-        set(n.lv.gain, on ? 10 ** ((this.lv[s.id] - 70) / 20) : 0); set(n.dir.gain, s.wind ? 1 : dir);
+        const n = g.srcs[s.id], on = this.on_[s.id] && !(s.wind && clean); // wind noise exists only at the hearing aid microphone
+        set(n.lv.gain, on ? 10 ** ((this.lv[s.id] - 70) / 20) : 0); if (n.dir) set(n.dir.gain, dir);
       }
       // talker: level is dB(A) at 1 m straight ahead.
       // Talking into the room (listener beside/behind the talker's head): the direct sound drops about 8 dB and the
@@ -677,40 +763,84 @@
       g.timers.push(t);
     }
     // ----- analysis -----
-    // levels from the signals (last seconds), verdict from the effective speech-to-noise ratio.
+    // Levels from the signals at each ear (last seconds), verdict from the effective speech-to-noise ratio:
+    //   better ear (per band) + binaural interaction bonus, minus informational masking.
     // Listener: normal hearing in 'clean' mode, hearing aid user otherwise (needs about 10 dB better SNR).
+    _ear(e, LATE_W) {
+      const a = this.g.an[e];
+      const U = a.u.blocks.slice(-80), R = a.r.blocks.slice(-80), D = a.d.blocks.slice(-20), Dl = a.d.blocks.slice(-60);
+      const noiseOnly = pctl(D.map(b => b.la), 0.5), noiseOnlyLong = pctl(Dl.map(b => b.la), 0.5); // median: a bark is not background
+      const Ul = U.map(b => b.la), top = pctl(Ul, 0.95), actI = Ul.map((v, i) => v > top - 20 ? i : -1).filter(i => i >= 0); // active speech
+      const mean = arr => dbSum(arr) - 10 * Math.log10(arr.length);
+      const on = this.talker.on && actI.length;
+      const speechA = on ? mean(actI.map(i => Ul[i])) : null;
+      const lateA = on ? mean(actI.map(i => R[i] && R[i].la).filter(v => isFinite(v))) : -Infinity;
+      const noiseA = dbSum([noiseOnly, lateA + LATE_W]), noiseLong = dbSum([noiseOnlyLong, lateA + LATE_W]);
+      // per band (for the better-ear-per-band glimpse): speech vs noise + weighted late reverb, SII band importance
+      let bandSnr = null;
+      if (on) {
+        const nb = a.u.layout.bands.length;
+        bandSnr = [...Array(nb)].map((_, j) => {
+          const s = mean(actI.map(i => U[i].bands[j])), n = pctl(Dl.map(b => b.bands[j]), 0.5), l = mean(actI.map(i => R[i] ? R[i].bands[j] : -200));
+          return Math.max(-15, Math.min(15, s - dbSum([n, l + LATE_W])));
+        });
+      }
+      return { speechA, noiseA, noiseLong, noiseOnly, lateA, snr: speechA == null ? null : speechA - noiseLong, bandSnr };
+    }
     _tick() {
-      const g = this.g; if (!g || g.anU.blocks.length < 10) return;
-      const U = g.anU.blocks.slice(-80).map(b => b.la), R = g.anR.blocks.slice(-80).map(b => b.la);
-      const D = g.anD.blocks.slice(-20).map(b => b.la), Dl = g.anD.blocks.slice(-60).map(b => b.la);
-      // noise = median of the noise blocks: short loud events (a bark) do not count as steady background
-      const noiseOnly = pctl(D, 0.5), noiseOnlyLong = pctl(Dl, 0.5);
-      const top = pctl(U, 0.95), actI = U.map((v, i) => v > top - 20 ? i : -1).filter(i => i >= 0); // active speech blocks
-      const mean = a => dbSum(a) - 10 * Math.log10(a.length);
-      const speechA = this.talker.on && actI.length ? mean(actI.map(i => U[i])) : null;
+      const g = this.g; if (!g || g.an[0].u.blocks.length < 10 || g.an[1].u.blocks.length < 10) return;
       // late speech reverb (> 50 ms) smears the next sounds and masks while the talker talks. It is speech-like and
       // partly still helps, so it counts less than noise; hearing aid users lose clearly more once RT60 passes about
       // 0.5 s, so the weight grows with the reverberation: -8 dB at 0.4 s or less, -4 dB at 0.8 s or more.
-      const lateA = this.talker.on && actI.length ? mean(actI.map(i => R[i]).filter(v => isFinite(v))) : -Infinity;
-      const LATE_W = -8 + 4 * Math.max(0, Math.min(1, (this.rt - 0.4) / 0.4)), noiseA = dbSum([noiseOnly, lateA + LATE_W]), noiseLong = dbSum([noiseOnlyLong, lateA + LATE_W]); // fog = noise + echo
-      const snr = speechA == null ? null : speechA - noiseLong;
+      const LATE_W = -8 + 4 * Math.max(0, Math.min(1, (this.rt - 0.4) / 0.4));
+      const E = [this._ear(0, LATE_W), this._ear(1, LATE_W)];
+      const hearingAid = this.mode !== 'clean', goal = hearingAid ? 15 : 6;
+      // hearing aid user: the ear with more hearing loss gets less out of the same SNR (only the difference counts)
+      const P = this.ears.map(pta), pMin = Math.min(...P), pen = P.map(p => hearingAid ? (p - pMin) * BIN.EAR_D : 0);
+      const effE = E.map((x, i) => x.snr == null ? null : x.snr - pen[i]);
+      const ear = effE[0] == null ? 0 : effE[1] == null ? 0 : effE[1] > effE[0] + 0.3 || (Math.abs(effE[1] - effE[0]) <= 0.3 && this.ear === 1) ? 1 : 0;
+      this.ear = ear; const B = E[ear];
+      // better ear per band: in some bands the other ear may have the better SNR (noise on both sides)
+      let extra = 0;
+      if (E[0].bandSnr && E[1].bandSnr) {
+        const imp = g.an[0].u.layout.bands.map(b => b.imp), W = imp.reduce((s, v) => s + v, 0);
+        const sii = arr => arr.reduce((s, v, j) => s + imp[j] * v, 0) / W;
+        const s0 = sii(E[0].bandSnr.map(v => v - pen[0])), s1 = sii(E[1].bandSnr.map(v => v - pen[1])), sb = sii(E[0].bandSnr.map((v, j) => Math.max(v - pen[0], E[1].bandSnr[j] - pen[1])));
+        extra = Math.max(0, sb - Math.max(s0, s1));
+      }
+      // binaural interaction bonus: how far the maskers are from the talker's direction (time differences between
+      // the ears), weighted by their power at the listener. Diffuse reverb counts half, sources behind or in front none.
+      const on = this.room.sources.filter(s => this.on_[s.id] && !(s.wind && !hearingAid));
+      const rtRef = this.room.rtRef || 0.4, revF = (0.5 * this.rt / rtRef) / (0.5 + 0.5 * this.rt / rtRef), tAz = (this.room.talkerAz || 0) * Math.PI / 180;
+      let pw = 0, ps = 0;
+      for (const s of on) {
+        const p = 10 ** ((this.lv[s.id] - (s.event ? 20 : 0)) / 10), sepDir = Math.min(1, Math.abs(Math.sin((s.az || 0) * Math.PI / 180 - tAz)) / 0.7);
+        const sep = s.wind ? 0.5 : (1 - revF) * sepDir + revF * 0.5; pw += p; ps += p * sep;
+      }
+      if (this.talker.on && isFinite(B.lateA)) { const p = 10 ** ((B.lateA + LATE_W) / 10); pw += p; ps += p * 0.5; }
+      const asym = Math.abs(P[0] - P[1]), maxBonus = hearingAid ? BIN.aided * Math.max(0, 1 - asym / 40) : BIN.nh;
+      const binaural = pw > 0 ? maxBonus * ps / pw : 0;
+      const lift = extra + binaural - pen[ear]; // what the fog's goal line moves down by (the fog shows the better ear's raw levels)
+      const snr = B.snr == null ? null : B.snr + lift;
       // speech-like maskers (TV talk, radio) cost extra: the brain tries to follow them too
-      const on = this.room.sources.filter(s => this.on_[s.id] && !(s.wind && this.mode === 'clean'));
       const informational = on.some(s => s.speechLike) ? 3 : 0;
       const eff = snr == null ? null : snr - informational;
-      const hearingAid = this.mode !== 'clean', goal = hearingAid ? 15 : 6;
       const steps = hearingAid ? [15, 8, 3] : [6, 0, -5];
       const grade = eff == null ? null : eff >= steps[0] ? 'easy' : eff >= steps[1] ? 'effort' : eff >= steps[2] ? 'hard' : 'vhard';
       // what hurts most: loudest masker at the listener (late speech reverb counts as a source)
-      const rtRef = this.room.rtRef || 0.4, revDb = 10 * Math.log10(0.5 + 0.5 * this.rt / rtRef);
+      const revDb = 10 * Math.log10(0.5 + 0.5 * this.rt / rtRef);
       // short events (bark, ring) mask far less than their peak level suggests
       const parts = on.map(s => ({ id: s.id, db: this.lv[s.id] + (s.wind ? 0 : revDb) + (s.speechLike ? informational : 0) - (s.event ? 20 : 0) }));
       const dist = this.room.talkerDistance || 1.5, rc = this._rc(2);
-      if (this.talker.on && isFinite(lateA)) parts.push({ id: 'reverb', db: lateA + LATE_W });
+      if (this.talker.on && isFinite(B.lateA)) parts.push({ id: 'reverb', db: B.lateA + LATE_W });
       parts.sort((a, b) => b.db - a.db);
       const directA = this.talker.level - 20 * Math.log10(dist) - (this.talker.facing ? 0 : 6);
-      this.result = { speechA, noiseA, noiseLong, noiseOnly, lateA, snr, eff, goal, grade, hearingAid, worst: parts[0] && speechA != null && parts[0].db > speechA - goal ? parts[0].id : null,
-        rt: this.rt, criticalDistance: rc, directA, informational };
+      const r = n => n == null || !isFinite(n) ? n : Math.round(n * 10) / 10;
+      this.result = { speechA: B.speechA, noiseA: B.noiseA, noiseLong: B.noiseLong, noiseOnly: B.noiseOnly, lateA: B.lateA, snr, eff, goal, grade, hearingAid,
+        worst: parts[0] && B.speechA != null && parts[0].db > B.speechA + lift - goal ? parts[0].id : null,
+        rt: this.rt, criticalDistance: rc, directA, informational,
+        ear: ear ? 'R' : 'L', snrEar: { L: r(E[0].snr), R: r(E[1].snr) }, noiseEar: { L: r(E[0].noiseA), R: r(E[1].noiseA) }, earPenalty: { L: r(pen[0]), R: r(pen[1]) },
+        betterEarBands: r(extra), binaural: r(binaural), lift: r(lift) };
       this.emit('update', this.result);
     }
   }
@@ -718,10 +848,12 @@
   // ---------- saved audiograms (only in this browser) ----------
   const audiograms = {
     list: () => store.get('audiograms', []),
-    save(name, hl, rule) {
+    // hl: left ear (or both), hlR: right ear when it differs (older saved audiograms have no hlR = same in both ears)
+    save(name, hl, rule, hlR) {
       name = String(name || '').trim().slice(0, 40); if (!name) return null;
-      const all = audiograms.list().filter(a => a.name !== name);
-      const item = { name, hl: hl.map(v => Math.max(-10, Math.min(120, Math.round(+v || 0)))), rule: rule || 'dsl', saved: Date.now() };
+      const all = audiograms.list().filter(a => a.name !== name), clean = h => h.map(v => Math.max(-10, Math.min(120, Math.round(+v || 0))));
+      const item = { name, hl: clean(hl), rule: rule || 'dsl', saved: Date.now() };
+      if (hlR && !sameEars(item.hl, clean(hlR))) item.hlR = clean(hlR);
       all.push(item); all.sort((x, y) => x.name.localeCompare(y.name)); store.set('audiograms', all); return item;
     },
     remove(name) { store.set('audiograms', audiograms.list().filter(a => a.name !== name)); },

@@ -92,7 +92,7 @@ window.initRoomSim = function ({ L, hearing }) {
     if (scene.running || loading) return;
     if (!force && !started) return; // the first start is always an explicit tap on the play button or a thing in the room
     loading = true; render();
-    const h = hearing(); scene.setHearing(h.hl, h.rule);
+    const h = hearing(); scene.setHearing(h.hl, h.rule, h.hlR);
     try { await scene.start(); started = true; } catch (e) { console.error(e); }
     loading = false; render();
   }
@@ -106,7 +106,8 @@ window.initRoomSim = function ({ L, hearing }) {
   // ----- fog + verdict -----
   const fogView = makeFog($('simFog'), {
     source: () => scene.running ? { blocks: scene.blocks, count: scene.blockCount, target: scene.result ? scene.result.noiseA : null } : null,
-    goal: () => scene.mode === 'clean' ? 6 : 15,
+    // the fog shows the better ear; the goal line moves down by what the other ear and binaural hearing add
+    goal: () => (scene.mode === 'clean' ? 6 : 15) - (scene.result && scene.result.lift || 0),
     label: t
   });
   const GICON = { easy: '✓', effort: '!', hard: '!!', vhard: '!!' };
@@ -117,7 +118,8 @@ window.initRoomSim = function ({ L, hearing }) {
     const hd = r.grade ? t('sg_' + r.grade) : t('vWait'); if ($('simHead').textContent !== hd) $('simHead').textContent = hd; // announced only when it changes
     const who = t(r.hearingAid ? 'whoHa' : 'whoNh');
     const sn = r.snr == null ? null : Math.round(r.snr), snr = sn == null ? '' : t('simSnr', { n: (sn > 0 ? '+' : '') + sn, g: r.goal });
-    $('simWhy').textContent = [who, snr, r.worst ? t('simWorst', { x: srcName(r.worst) }) : ''].filter(Boolean).join(' · ');
+    const bin = r.snr == null ? '' : t(r.binaural >= 0.5 ? 'simBin' : 'simEar', { e: t(r.ear === 'L' ? 'earWordL' : 'earWordR'), b: L.num(r.binaural, 1) });
+    $('simWhy').textContent = [who, snr, bin, r.worst ? t('simWorst', { x: srcName(r.worst) }) : ''].filter(Boolean).join(' · ');
     $('simFogBox').setAttribute('aria-label', `${t('vNoise')} ${Math.round(r.noiseA)} dB(A). ${snr}`);
   });
 
@@ -136,6 +138,7 @@ window.initRoomSim = function ({ L, hearing }) {
     $('simVoice').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === voice));
     $('simFace').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.f === '1') === scene.talker.facing));
     $('simVoiceDb').textContent = `${VOICE[voice][1]} dB(A) ${t('at1m')}`;
+    $('simPhonesTag').textContent = t('simStereo');
     $('simRt').textContent = t('simRt', { v: L.num(scene.rt, 2) });
     $('simPlay').textContent = loading ? t('simLoading') : t('simStart');
     $('simPlay').classList.toggle('hide', scene.running); $('simPause').classList.toggle('hide', !scene.running); $('simPause').textContent = t('simPause');
@@ -145,15 +148,17 @@ window.initRoomSim = function ({ L, hearing }) {
       const { kind, id } = selected, on = kind === 'src' ? isOn(id) : absOn[id];
       const name = kind === 'src' ? srcName(id) : nm(room.absorbers.find(a => a.id === id).name);
       const lv = kind === 'src' && on ? ` · ${Math.round(lvOf(id === 'tv' ? tvId() : id))} dB(A)` : '';
-      $('simSel').innerHTML = `<b>${name}</b> <span class="selst">${t(kind === 'src' ? (on ? 'selOn' : 'selOff') : (on ? 'selHere' : 'selGone'))}${lv}</span><br><span>${t('ex_' + id)}</span>`;
+      const az = kind === 'src' ? (room.sources.find(x => x.id === (id === 'tv' ? 'tvnews' : id)) || {}).az : null;
+      const dirTxt = az == null ? '' : ` · ${t(Math.abs(az) < 15 ? 'dirFront' : Math.abs(az) > 150 ? 'dirBack' : az < 0 ? 'dirLeft' : 'dirRight')}`;
+      $('simSel').innerHTML = `<b>${name}</b> <span class="selst">${t(kind === 'src' ? (on ? 'selOn' : 'selOff') : (on ? 'selHere' : 'selGone'))}${lv}${dirTxt}</span><br><span>${t('ex_' + id)}</span>`;
     } else $('simSel').textContent = t('simHint');
     chips();
   }
   L.onChange(render);
   render();
   return {
-    show() { const h = hearing(); scene.setHearing(h.hl, h.rule); render(); if (scene.running) fogView.start(); },
+    show() { const h = hearing(); scene.setHearing(h.hl, h.rule, h.hlR); render(); if (scene.running) fogView.start(); },
     hide() { scene.stop(); },
-    hearingChanged() { const h = hearing(); scene.setHearing(h.hl, h.rule); }
+    hearingChanged() { const h = hearing(); scene.setHearing(h.hl, h.rule, h.hlR); }
   };
 };
