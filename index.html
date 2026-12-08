@@ -17,7 +17,7 @@
 <link rel="canonical" href="https://ninjiah.github.io/hearing-aid-simulator/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=32fb2330">
+<link rel="stylesheet" href="ui/app.css?v=9743f76b">
 </head>
 <body>
 <header class="topbar"><button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button></header>
@@ -110,6 +110,45 @@
   </div>
 </main>
 
+<!-- ================= SIMULATOR TAB ================= -->
+<main id="t-room" class="page simpage hide">
+  <p class="crumb"><span data-t="simCrumb"></span> › <b data-t="simRoomName"></b></p>
+  <div class="simgrid">
+    <div class="simleft">
+      <div class="seg simmodes" id="simModes" role="radiogroup" data-ta="simModesAria">
+        <button data-m="clean" role="radio"><b data-t="smClean"></b><span data-t="smCleanS"></span></button>
+        <button data-m="haout" role="radio"><b data-t="smHaout"></b><span data-t="smHaoutS"></span></button>
+        <button data-m="aided" role="radio"><b data-t="smAided"></b><span data-t="smAidedS"></span></button>
+      </div>
+      <div class="stage" id="simStage"><div id="roomPic"></div><button id="simPlay" class="simplay"></button></div>
+      <div class="selrow"><p class="simsel" id="simSel" aria-live="polite"></p><button id="simPause" class="simpause hide"></button></div>
+      <div class="simverdict hide" id="simVerdict"><span class="vicon" id="simVIcon" aria-hidden="true"></span><div><b id="simHead" aria-live="polite"></b><span id="simWhy"></span></div></div>
+      <div class="simfog" id="simFogBox" role="img"><canvas id="simFog"></canvas></div>
+    </div>
+    <div class="simright">
+      <section class="card">
+        <h2 data-t="simTalkerH"></h2>
+        <h3><span data-t="simVoiceLbl"></span> <small id="simVoiceDb"></small></h3>
+        <div class="seg" id="simVoice" role="group" data-ta="simVoiceLbl"><button data-v="0" data-t="vQuiet"></button><button data-v="1" data-t="vNormal"></button><button data-v="2" data-t="vRaised"></button><button data-v="3" data-t="vShout"></button></div>
+        <h3 data-t="simFaceLbl"></h3>
+        <div class="seg" id="simFace" role="group" data-ta="simFaceLbl"><button data-f="1" data-t="faceYes"></button><button data-f="0" data-t="faceNo"></button></div>
+      </section>
+      <section class="card">
+        <h2 data-t="simSrcH"></h2>
+        <div class="chips" id="simSrcs"></div>
+        <h2 class="mt"><span data-t="simAbsH"></span> <small id="simRt"></small></h2>
+        <div class="chips" id="simAbs"></div>
+      </section>
+      <section class="card">
+        <div class="cardhead"><h2 data-t="profH"></h2><button class="pchip" aria-haspopup="dialog"><span class="plbl"></span><i aria-hidden="true">▾</i></button></div>
+        <div class="fig agsmall"><svg id="agRoom" role="img" data-ta="agAria"></svg></div>
+        <p class="small" data-t="simAgHelp"></p>
+        <p class="small" data-t="simPhones"></p>
+      </section>
+    </div>
+  </div>
+</main>
+
 <!-- ================= SETTINGS TAB ================= -->
 <main id="t-set" class="page narrow hide">
   <h1 data-t="setH1"></h1>
@@ -162,16 +201,21 @@
 
 <nav class="tabbar" aria-label="Sections">
 <a href="#environment" id="tab-env"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg><span data-t="tabEnv"></span></a>
+<a href="#simulator" id="tab-room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg><span data-t="tabRoom"></span></a>
 <a href="#examples" id="tab-sim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg><span data-t="tabEx"></span></a>
 <a href="#settings" id="tab-set"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span data-t="tabSet"></span></a>
 </nav>
 
 <!-- engine (no UI) -->
 <script src="engine/dsp.js?v=68063e4f"></script>
-<script src="engine/engine.js?v=20f965dd"></script>
+<script src="engine/engine.js?v=474a0c6f"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=a6056179"></script>
+<script src="ui/i18n.js?v=a31c5d7b"></script>
+<script src="ui/fog.js?v=da774e32"></script>
+<script src="ui/rooms.js?v=fe048a5d"></script>
+<script src="ui/room-vardagsrum.js?v=d8c02105"></script>
+<script src="ui/sim.js?v=f807c61c"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=2580b57e"></script>
+<script src="ui/app.js?v=c57cf764"></script>
 </body>
 </html>

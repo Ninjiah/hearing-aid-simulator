@@ -21,7 +21,8 @@ for page in ('index.html', 'room/index.html'):
 #    Pages are fetched network-first (updates arrive as soon as online), versioned files cache-first.
 assets = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'icons/icon.svg']
 assets += re.findall(r'(?:src|href)="((?:engine|ui)/[^"]+\?v=[0-9a-f]+)"', open('index.html', encoding='utf-8').read())
-ver = hashlib.sha1(''.join(assets).encode()).hexdigest()[:8]
+assets += re.findall(r"url: '(sim/[^']+)'", open('ui/rooms.js', encoding='utf-8').read())  # Simulator sounds work offline too
+ver = hashlib.sha1((''.join(assets) + ''.join(hashlib.sha1(open(a, 'rb').read()).hexdigest() for a in assets if a.startswith('sim/'))).encode()).hexdigest()[:8]  # new sounds -> new cache
 sw = open('sw.template.js', encoding='utf-8').read().replace('__VERSION__', ver).replace('__ASSETS__', json.dumps(assets))
 open('sw.js', 'w', encoding='utf-8').write(sw)
 src = open('index.html', encoding='utf-8').read()
@@ -32,6 +33,8 @@ def inline(m):
         names = re.findall(r"url: '(scenes/[^']+)'", code)
         mp3 = [base64.b64encode(open(n, 'rb').read()).decode() for n in names]
         code += '\nwindow.SCENES.forEach((s, i) => { s.mp3 = ' + json.dumps(mp3) + '[i]; });\n'
+    if path == 'ui/rooms.js':  # Simulator sounds inlined as base64 mp3
+        code = re.sub(r"url: '(sim/[^']+)'", lambda m: "mp3: '" + base64.b64encode(open(m.group(1), 'rb').read()).decode() + "'", code)
     return '<script>\n' + code.replace('</script', '<\\/script') + '\n</script>'
 out = re.sub(r'<script src="([^"]+)"></script>', inline, src).replace('<body>', '<body><script>window.NO_SW = true;</script>', 1)
 out = re.sub(r'<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n?', '', out)

@@ -196,3 +196,65 @@ body.live .facts{gap:5px}
 body.live .fact{min-height:38px}
 body.live .rsub{font-size:clamp(16px,4.2vw,19px)}
 @media (max-height:700px){body.live .fact{min-height:34px;font-size:15px}body.live .msteps button{min-height:40px}body.live .roombtn,body.live .roomlisten{min-height:52px}body.live .rhead{margin-top:6px}.pchip{min-height:36px}}
+
+/* ================= SIMULATOR: interactive room ================= */
+.simpage{max-width:1280px;padding-top:calc(12px + env(safe-area-inset-top))}
+.crumb{margin:0 0 10px;color:var(--mute);font-size:15px}.crumb b{color:#fff}
+.simgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.simgrid{grid-template-columns:minmax(0,1fr)}}
+.simright .card+.card{margin-top:14px}
+.simmodes{margin-bottom:10px}.simmodes button{padding:6px 8px}.simmodes button[aria-checked=true]{background:#fff;color:#121821;border-color:#fff}
+@media(max-width:480px){.simmodes button span{display:none}.simmodes button{font-size:14px}}
+.stage{position:relative;border-radius:16px;overflow:hidden;background:#1c222c}
+.stage.idle .roomsvg{filter:saturate(.7) brightness(.8)}
+#roomPic svg{display:block;width:100%;height:auto}
+.simplay{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);min-height:52px;padding:0 26px;border-radius:99px;background:#fff;color:#121821;border-color:#fff;font-size:18px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.selrow{display:flex;gap:10px;align-items:flex-start}.selrow .simsel{flex:1}.simpause{flex:none;margin-top:8px;min-height:44px;padding:0 16px;border-radius:99px}
+.simsel{margin:10px 2px 8px;font-size:15px;color:var(--mute);min-height:3em}.simsel b{color:#fff}.selst{display:inline-block;margin-left:6px;padding:0 8px;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:700}
+.simfog{position:relative;height:170px;border-radius:16px;overflow:hidden;background:rgba(255,255,255,.06)}
+.simfog canvas{position:absolute;inset:0;width:100%;height:100%}
+.simverdict{display:flex;gap:12px;align-items:center;margin:12px 2px}.simverdict b{display:block;font-size:19px;line-height:1.25}.simverdict span:not(.vicon){color:var(--mute);font-size:14px}
+.vicon[data-l=easy]{color:#1f56c4}.vicon[data-l=effort]{color:#8a5600}.vicon[data-l=hard],.vicon[data-l=vhard]{color:#b3172f}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:40px;padding:6px 14px;border-radius:99px;font-size:15px}
+.card h2.mt{margin-top:18px}.card h2 small,.card h3 small{font-weight:400;color:var(--mute);font-size:14px}
+#simVoice button,#simFace button{padding:6px 6px;font-size:15px}
+
+/* the room picture: hotspots, states, animations */
+.roomsvg .hit{fill:transparent}
+.roomsvg [data-src],.roomsvg [data-abs]{cursor:pointer;outline:none}
+.roomsvg [data-src]:hover .hit,.roomsvg [data-abs]:hover .hit,.roomsvg [data-src]:focus-visible .hit,.roomsvg [data-abs]:focus-visible .hit{fill:rgba(255,255,255,.1);stroke:#fff;stroke-width:2.5;stroke-dasharray:6 5}
+.roomsvg .ghost{fill:none;stroke:rgba(255,255,255,.45);stroke-width:2;stroke-dasharray:6 6}
+.roomsvg [data-abs] .item{transition:opacity .3s}
+.roomsvg:not(.on-panels) [data-abs=panels] .item,.roomsvg:not(.on-curtains) [data-abs=curtains] .item,.roomsvg:not(.on-rug) [data-abs=rug] .item,.roomsvg:not(.on-shelf) [data-abs=shelf] .item{opacity:0}
+.roomsvg.on-panels [data-abs=panels] .ghost,.roomsvg.on-curtains [data-abs=curtains] .ghost,.roomsvg.on-rug [data-abs=rug] .ghost,.roomsvg.on-shelf [data-abs=shelf] .ghost{display:none}
+.roomsvg .scr-news,.roomsvg .scr-sport,.roomsvg .openwin,.roomsvg .windlines,.roomsvg .ha,.roomsvg .awayh,.roomsvg .speech path{display:none}
+.roomsvg.on-tvnews .scr-news,.roomsvg.on-tvsport .scr-sport,.roomsvg.on-traffic .openwin,.roomsvg.on-wind .windlines,.roomsvg.ha .ha{display:inline}
+.roomsvg.on-traffic .pane-r{display:none}
+.roomsvg.away .awayh{display:inline}.roomsvg.away .toward{display:none}
+.roomsvg .speech path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}
+.roomsvg.running.talk1 .speech .s1,.roomsvg.running.talk2 .speech :is(.s1,.s2),.roomsvg.running.talk3 .speech :is(.s1,.s2,.s3),.roomsvg.running.talk4 .speech path{display:inline}
+.roomsvg.running .speech{animation:rvTalk 1.4s ease-in-out infinite}
+.roomsvg .led{transition:fill .3s}
+.roomsvg.on-console [data-src=console] .led{fill:#59a6ff}.roomsvg.on-radio [data-src=radio] .led{fill:#ffd27a}.roomsvg.on-robot .robo .led{fill:#59d68a}
+.roomsvg.ring .screen{fill:#8db7ff}
+.roomsvg .wv{display:none}.roomsvg .wv path{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
+.roomsvg.running.on-tv .wv-tv,.roomsvg.running.on-radio .wv-radio,.roomsvg.running.on-fan .wv-fan,.roomsvg.running.on-vacuum .wv-vacuum,.roomsvg.running.on-robot .wv-robot,.roomsvg.running.on-console .wv-console,.roomsvg.running.on-traffic .wv-traffic,.roomsvg.running.bark .wv-dog,.roomsvg.running.ring .wv-phone{display:inline}
+.roomsvg .wv path{animation:rvWave 1.2s ease-out infinite}.roomsvg .wv path:nth-child(2){animation-delay:.2s}.roomsvg .wv path:nth-child(3){animation-delay:.4s}
+.roomsvg .blades{transform-origin:392px 226px;transform-box:view-box}.roomsvg.running.on-fan .blades{animation:rvSpin .25s linear infinite}
+.roomsvg.running.on-vacuum .vac{animation:rvShake .12s linear infinite}
+.roomsvg .robo{transition:transform 1s}.roomsvg.running.on-robot .robo{animation:rvRobo 12s ease-in-out infinite}
+.roomsvg.running.on-wind .windlines path{animation:rvDash .6s linear infinite}
+.roomsvg .doghead{transform-origin:540px 450px;transform-box:view-box;transition:transform .15s}.roomsvg.bark .doghead{transform:rotate(-14deg) translateY(-6px)}.roomsvg.bark .mouth{stroke-width:4}
+.roomsvg.running.on-dog:not(.bark) .tail{animation:rvTail 1.6s ease-in-out infinite;transform-origin:612px 452px;transform-box:view-box}
+.roomsvg.ha .harings{animation:rvHa 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes rvWave{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+@keyframes rvSpin{to{transform:rotate(360deg)}}
+@keyframes rvShake{0%,100%{transform:translate(0,0)}50%{transform:translate(1px,-1px)}}
+@keyframes rvRobo{0%,100%{transform:translateX(0)}50%{transform:translateX(120px)}}
+@keyframes rvDash{to{stroke-dashoffset:-24}}
+@keyframes rvTail{0%,100%{transform:rotate(0)}50%{transform:rotate(-18deg)}}
+@keyframes rvTalk{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes rvHa{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.4)}}
+@media (prefers-reduced-motion:reduce){.roomsvg *{animation:none!important}}
+.fig.agsmall{height:220px;margin:4px 0 8px}
+.selvol{display:inline-flex;align-items:center;gap:6px;margin-left:10px;vertical-align:middle;color:#fff;font-size:14px;font-weight:700}.selvol button{min-height:40px;width:40px;padding:0;border-radius:50%;font-size:18px;line-height:1}

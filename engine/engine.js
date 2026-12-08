@@ -465,6 +465,229 @@
     }
   }
 
+  // ======================================================================
+  // RoomScene: an interactive room with sound sources, a talker and switchable acoustics, heard live in three modes.
+  // All sound files are prepared to 70 dB(A) at gain 1 (gen_sim_sounds.py); levels below are dB(A) at the listener.
+  // Signal model at the listener's ear / hearing aid mic:
+  //   useful   = talker direct sound + early reflections (< 50 ms)
+  //   masking  = noise sources (direct + room reverb) + late talker reverb (> 50 ms)
+  // Reverb level follows the diffuse-field theory: critical distance rc = 0.057 * sqrt(Q * V / RT60).
+  // events: state {running}, update {result} every 250 ms, event {id} when a one-shot sound plays
+  // ======================================================================
+  const RS_MODES = ['clean', 'haout', 'aided'];
+  // Room impulse response (direct sound excluded), split into early (3-50 ms) and late (> 50 ms) parts:
+  // a few discrete early reflections (floor, walls, ceiling) plus a diffuse exponential tail whose highs die out
+  // faster than the mids, as in a real furnished room. Scaled so its power gain is 1 in the 0.5-2 kHz speech region,
+  // which keeps every source's calibrated level and makes the reverb level follow the room model, not the filter.
+  function makeRoomIR(fs, rt, seed = 1) {
+    const n = Math.round(fs * Math.min(2.5, rt * 1.4 + 0.05)), e50 = Math.round(fs * 0.05), d0 = Math.round(fs * 0.003);
+    let s = seed >>> 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
+    const h = new Float32Array(n); let y = 0;
+    for (let i = d0; i < n; i++) {
+      const t = i / fs, fc = 1800 + 10000 * Math.exp(-t / (0.45 * rt)), a = Math.exp(-2 * Math.PI * fc / fs);
+      y = (1 - a) * rnd() + a * y; h[i] = y * Math.exp(-6.91 * t / rt) * (1 + 1.2 * (1 - a)); // (1 - a) term keeps mids level
+    }
+    let peak = 0; for (let i = d0; i < e50; i++) peak = Math.max(peak, Math.abs(h[i]));
+    [[4.5, 0.9], [7.2, -0.75], [9.8, 0.6], [13.5, -0.55], [17.6, 0.45], [23, -0.4], [29, 0.32], [37, -0.25]].forEach(([ms, g]) => {
+      const i = Math.round(fs * ms / 1000); if (i < n) h[i] += g * peak * 2.2 * Math.exp(-6.91 * (ms / 1000) / rt);
+    });
+    // power gain in the speech region -> 1
+    let N = 1; while (N < n) N *= 2;
+    const re = new Float64Array(N), im = new Float64Array(N); re.set(h); makeFFT(N)(re, im, false);
+    const k0 = Math.floor(500 * N / fs), k1 = Math.ceil(2000 * N / fs); let pw = 0;
+    for (let k = k0; k <= k1; k++) pw += re[k] * re[k] + im[k] * im[k];
+    const g = 1 / Math.sqrt(pw / (k1 - k0 + 1) || 1); for (let i = 0; i < n; i++) h[i] *= g;
+    const early = h.slice(0, e50), late = new Float32Array(n); late.set(h.subarray(e50), e50);
+    let ee = 0, et = 0; for (let i = 0; i < n; i++) { et += h[i] * h[i]; if (i < e50) ee += h[i] * h[i]; }
+    return { early, late, full: h, earlyShare: ee / et };
+  }
+  function pctl(a, p) { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.floor(p * (s.length - 1))))]; }
+  const dbSum = arr => 10 * Math.log10(arr.reduce((s, v) => s + 10 ** (v / 10), 0) || 1e-12);
+
+  class RoomScene extends Emitter {
+    // room: { volume (m3), rtRef (s, furnished), talkerDistance (m), sources: [{id, url|mp3, level (dB(A)), event?, every?, wind?, drift?}], talker: {url|mp3} }
+    constructor(room) {
+      super(); this.room = room; this.mode = 'clean'; this.rt = room.rtRef || 0.4;
+      this.on_ = {}; this.lv = {}; for (const s of room.sources) { this.on_[s.id] = false; this.lv[s.id] = s.level; }
+      this.talker = { level: 60, facing: true, on: true };
+      this.hl = store.get('hl', [40, 45, 50, 55, 60, 65, 70, 70]).slice(); this.rule = store.get('rule', 'dsl');
+      this.blocks = []; this.blockCount = 0; this.result = null; this._bufs = {}; this.g = null;
+    }
+    get running() { return !!this.g; }
+    isOn(id) { return !!this.on_[id]; }
+    async _decode(item) {
+      if (this._bufs[item.id]) return this._bufs[item.id];
+      let ab;
+      if (item.mp3) { const bin = atob(item.mp3), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ab = u.buffer; }
+      else ab = await (await fetch(item.url)).arrayBuffer();
+      return (this._bufs[item.id] = await audio.ctx.decodeAudioData(ab));
+    }
+    async load(onProgress) { // decode every sound once; safe to call again
+      await resume();
+      const all = [...this.room.sources, Object.assign({ id: 'talker' }, this.room.talker)];
+      let n = 0; await Promise.all(all.map(async it => { await this._decode(it); onProgress && onProgress(++n / all.length); }));
+    }
+    async start() {
+      if (this.g) return true;
+      await healthyCtx(); await this.load();
+      const ctx = audio.ctx, fs = ctx.sampleRate, g = this.g = { srcs: {}, timers: [] };
+      const gain = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+      g.u = gain(1); g.d = gain(1); g.r = gain(1); // useful speech, noise, late speech reverb
+      g.convE = ctx.createConvolver(); g.convL = ctx.createConvolver(); g.convN = ctx.createConvolver();
+      for (const c of [g.convE, g.convL, g.convN]) c.normalize = false;
+      g.convE.connect(g.u); g.convL.connect(g.r); g.convN.connect(g.d);
+      // talker: level -> [facing filter -> direct] + [reverb send -> early (useful) / late (masking)]
+      g.tLevel = gain(0); g.tShelf = ctx.createBiquadFilter(); g.tShelf.type = 'highshelf'; g.tShelf.frequency.value = 1200;
+      g.tDirect = gain(0); g.tSendE = gain(0); g.tSendL = gain(0);
+      g.tLevel.connect(g.tShelf); g.tShelf.connect(g.tDirect); g.tDirect.connect(g.u);
+      g.tLevel.connect(g.tSendE); g.tSendE.connect(g.convE); g.tLevel.connect(g.tSendL); g.tSendL.connect(g.convL);
+      g.nSend = gain(1); g.nSend.connect(g.convN);
+      // one stereo bus into the processor: channel 0 = useful, channel 1 = masking
+      const mg = ctx.createChannelMerger(3); g.u.connect(mg, 0, 0); g.d.connect(mg, 0, 1); g.r.connect(mg, 0, 2);
+      const sp = g.sp = ctx.createScriptProcessor(2048, 3, 1);
+      sp.channelCountMode = 'explicit'; sp.channelCount = 3; sp.channelInterpretation = 'discrete'; mg.channelInterpretation = 'discrete';
+      mg.connect(sp); sp.connect(audio.master);
+      // analysis: two analyzers (useful, masking) on the acoustic signal at the listener
+      const anU = g.anU = new RoomAnalyzer(fs), anD = g.anD = new RoomAnalyzer(fs), anR = g.anR = new RoomAnalyzer(fs); anU.maxBlocks = anD.maxBlocks = anR.maxBlocks = 300;
+      this.blocks = []; this.blockCount = 0;
+      let inR = 1e-6, haR = 1e-6;
+      g.ha = null; g.hs = null;
+      sp.onaudioprocess = ev => {
+        audio.lastBlock = Date.now();
+        const u = ev.inputBuffer.getChannelData(0), d = ev.inputBuffer.getChannelData(1), r = ev.inputBuffer.getChannelData(2), out = ev.outputBuffer.getChannelData(0);
+        const n0 = anU.blockCount; anU.push(u); anD.push(d); anR.push(r);
+        for (let k = n0; k < anU.blockCount; k++) { // one combined block per 100 ms, for the fog's speech line
+          const at = an => an.blocks[an.blocks.length - 1 - (an.blockCount - 1 - k)], bu = at(anU), bd = at(anD), br = at(anR);
+          if (!bu || !bd || !br) continue;
+          this.blocks.push({ la: dbSum([bu.la, bd.la, br.la]), u: bu.la, d: bd.la, r: br.la }); this.blockCount++; if (this.blocks.length > 300) this.blocks.shift();
+        }
+        const x = new Float32Array(u.length); let si = 0; for (let i = 0; i < x.length; i++) { x[i] = u[i] + d[i] + r[i]; si += x[i] * x[i]; }
+        if (this.mode === 'clean') { out.set(x); return; }
+        if (!g.ha) { g.ha = makeHearingAid(fs, this.hl, { rule: this.rule }); g.hs = makeHearingLoss(fs, this.hl); }
+        const y = g.ha.process(x);
+        if (this.mode === 'aided') { out.set(g.hs.process(y)); return; }
+        let sh = 0; for (let i = 0; i < y.length; i++) sh += y[i] * y[i];
+        inR = 0.97 * inR + 0.03 * si / x.length; haR = 0.97 * haR + 0.03 * sh / y.length;
+        const k = Math.sqrt(inR / haR); for (let i = 0; i < y.length; i++) out[i] = y[i] * k; // aid output, level-matched to the room
+      };
+      // sources
+      for (const s of this.room.sources) {
+        const lv = gain(0), dir = gain(1), snd = gain(s.wind ? 0 : 1);
+        lv.connect(dir); dir.connect(g.d); if (!s.wind) { lv.connect(snd); snd.connect(g.nSend); }
+        g.srcs[s.id] = { lv, dir, snd, node: null };
+        if (!s.event) { const b = ctx.createBufferSource(); b.buffer = this._bufs[s.id]; b.loop = true; b.connect(lv); b.start(ctx.currentTime + 0.05, Math.random() * b.buffer.duration); g.srcs[s.id].node = b; }
+      }
+      const tb = ctx.createBufferSource(); tb.buffer = this._bufs.talker; tb.loop = true; tb.connect(g.tLevel); tb.start(ctx.currentTime + 0.05); g.talk = tb;
+      this._setIR(); this._apply(true);
+      g.iv = setInterval(() => this._tick(), 250);
+      g.drift = setInterval(() => this._drift(), 500);
+      if (audio.master) audio.master.gain.setTargetAtTime(PLAY, ctx.currentTime, 0.03);
+      this.emit('state', { running: true });
+      for (const s of this.room.sources) if (s.event && this.on_[s.id]) this._schedule(s, 0.3);
+      return true;
+    }
+    stop() {
+      const g = this.g; if (!g) return;
+      clearInterval(g.iv); clearInterval(g.drift); g.timers.forEach(clearTimeout);
+      try { g.talk.stop(); } catch (e) {}
+      for (const id in g.srcs) try { g.srcs[id].node && g.srcs[id].node.stop(); } catch (e) {}
+      g.sp.onaudioprocess = null; try { g.sp.disconnect(); } catch (e) {}
+      this.g = null; this.emit('state', { running: false });
+    }
+    // ----- controls -----
+    setSource(id, on) { if (!(id in this.on_)) return; this.on_[id] = !!on; this._apply(); const s = this.room.sources.find(x => x.id === id); if (s.event && this.g) { if (on) this._schedule(s, 0.2); } return this.on_[id]; }
+    toggle(id) { return this.setSource(id, !this.on_[id]); }
+    setLevel(id, db) { this.lv[id] = db; this._apply(); }
+    setTalker(opt) { Object.assign(this.talker, opt); this._apply(); }
+    setRT(rt) { rt = Math.max(0.15, Math.min(2, rt)); if (Math.abs(rt - this.rt) < 0.005) return; this.rt = rt; this._setIR(); this._apply(); }
+    setMode(m) { if (!RS_MODES.includes(m)) return; this.mode = m; this._apply(); this.emit('mode', { mode: m }); }
+    setHearing(hl, rule) { this.hl = hl.slice(); this.rule = rule || this.rule; if (this.g) this.g.ha = null; }
+    // ----- internals -----
+    _rc(Q) { return 0.057 * Math.sqrt(Q * (this.room.volume || 50) / this.rt); }
+    _setIR() {
+      const g = this.g; if (!g) return;
+      const fs = audio.ctx.sampleRate, ir = makeRoomIR(fs, this.rt), mk = a => { const b = audio.ctx.createBuffer(1, a.length, fs); b.copyToChannel(a, 0); return b; };
+      g.convE.buffer = mk(ir.early); g.convL.buffer = mk(ir.late); g.convN.buffer = mk(ir.full); this._earlyShare = ir.earlyShare;
+    }
+    _apply(now) {
+      const g = this.g; if (!g) return;
+      const T = audio.ctx.currentTime, tc = now ? 0.001 : 0.08, set = (p, v) => p.setTargetAtTime(v, T, tc);
+      const rtRef = this.room.rtRef || 0.4, dist = this.room.talkerDistance || 1.5;
+      // noise: half of each source's energy is reverberant in the furnished room; reverberant energy grows with RT60
+      const rev = Math.sqrt(0.5 * this.rt / rtRef), dir = Math.sqrt(0.5);
+      set(g.nSend.gain, rev);
+      for (const s of this.room.sources) {
+        const n = g.srcs[s.id], on = this.on_[s.id] && !(s.wind && this.mode === 'clean'); // wind noise exists only at the hearing aid microphone
+        set(n.lv.gain, on ? 10 ** ((this.lv[s.id] - 70) / 20) : 0); set(n.dir.gain, s.wind ? 1 : dir);
+      }
+      // talker: level is dB(A) at 1 m straight ahead.
+      // Talking into the room (listener beside/behind the talker's head): the direct sound drops about 8 dB and the
+      // highs another 10 dB (head shadow and mouth directivity), and the strong early reflections now come from the far
+      // walls, later and weaker: 15 % of the early energy moves into the late, smearing part. The total reverberant
+      // energy stays the same (same voice power, same room). So: less clear sound, same echo, dull and distant speech.
+      const tk = this.talker, f = tk.facing, tRev = 1 / this._rc(2), es = this._earlyShare || 0.6;
+      set(g.tLevel.gain, tk.on ? 10 ** ((tk.level - 70) / 20) : 0);
+      set(g.tDirect.gain, (1 / dist) * (f ? 1 : 10 ** (-8 / 20))); set(g.tShelf.gain, f ? 0 : -10);
+      set(g.tSendE.gain, tRev * (f ? 1 : Math.sqrt(0.85)));
+      set(g.tSendL.gain, tRev * (f ? 1 : Math.sqrt((1 - es * 0.85) / Math.max(0.05, 1 - es))));
+    }
+    _drift() { // slow level changes for moving sources (robot vacuum)
+      const g = this.g; if (!g) return;
+      for (const s of this.room.sources) if (s.drift && this.on_[s.id]) {
+        const db = this.lv[s.id] + s.drift * Math.sin(Date.now() / 1000 * 2 * Math.PI / 18);
+        g.srcs[s.id].lv.gain.setTargetAtTime(10 ** ((db - 70) / 20), audio.ctx.currentTime, 0.4);
+      }
+    }
+    _schedule(s, delay) { // one-shot events at random intervals while switched on
+      const g = this.g; if (!g || s._pending) return;
+      s._pending = true;
+      const t = setTimeout(() => {
+        s._pending = false; if (!this.g || !this.on_[s.id]) return;
+        const b = audio.ctx.createBufferSource(); b.buffer = this._bufs[s.id]; b.connect(this.g.srcs[s.id].lv); b.start();
+        this.emit('event', { id: s.id, dur: b.buffer.duration });
+        const [a, z] = s.every || [8, 16]; this._schedule(s, b.buffer.duration + a + Math.random() * (z - a));
+      }, delay * 1000);
+      g.timers.push(t);
+    }
+    // ----- analysis -----
+    // levels from the signals (last seconds), verdict from the effective speech-to-noise ratio.
+    // Listener: normal hearing in 'clean' mode, hearing aid user otherwise (needs about 10 dB better SNR).
+    _tick() {
+      const g = this.g; if (!g || g.anU.blocks.length < 10) return;
+      const U = g.anU.blocks.slice(-80).map(b => b.la), R = g.anR.blocks.slice(-80).map(b => b.la);
+      const D = g.anD.blocks.slice(-20).map(b => b.la), Dl = g.anD.blocks.slice(-60).map(b => b.la);
+      // noise = median of the noise blocks: short loud events (a bark) do not count as steady background
+      const noiseOnly = pctl(D, 0.5), noiseOnlyLong = pctl(Dl, 0.5);
+      const top = pctl(U, 0.95), actI = U.map((v, i) => v > top - 20 ? i : -1).filter(i => i >= 0); // active speech blocks
+      const mean = a => dbSum(a) - 10 * Math.log10(a.length);
+      const speechA = this.talker.on && actI.length ? mean(actI.map(i => U[i])) : null;
+      // late speech reverb (> 50 ms) smears the next sounds and masks while the talker talks. It is speech-like and
+      // partly still helps, so it counts less than noise; hearing aid users lose clearly more once RT60 passes about
+      // 0.5 s, so the weight grows with the reverberation: -8 dB at 0.4 s or less, -4 dB at 0.8 s or more.
+      const lateA = this.talker.on && actI.length ? mean(actI.map(i => R[i]).filter(v => isFinite(v))) : -Infinity;
+      const LATE_W = -8 + 4 * Math.max(0, Math.min(1, (this.rt - 0.4) / 0.4)), noiseA = dbSum([noiseOnly, lateA + LATE_W]), noiseLong = dbSum([noiseOnlyLong, lateA + LATE_W]); // fog = noise + echo
+      const snr = speechA == null ? null : speechA - noiseLong;
+      // speech-like maskers (TV talk, radio) cost extra: the brain tries to follow them too
+      const on = this.room.sources.filter(s => this.on_[s.id] && !(s.wind && this.mode === 'clean'));
+      const informational = on.some(s => s.speechLike) ? 3 : 0;
+      const eff = snr == null ? null : snr - informational;
+      const hearingAid = this.mode !== 'clean', goal = hearingAid ? 15 : 6;
+      const steps = hearingAid ? [15, 8, 3] : [6, 0, -5];
+      const grade = eff == null ? null : eff >= steps[0] ? 'easy' : eff >= steps[1] ? 'effort' : eff >= steps[2] ? 'hard' : 'vhard';
+      // what hurts most: loudest masker at the listener (late speech reverb counts as a source)
+      const rtRef = this.room.rtRef || 0.4, revDb = 10 * Math.log10(0.5 + 0.5 * this.rt / rtRef);
+      // short events (bark, ring) mask far less than their peak level suggests
+      const parts = on.map(s => ({ id: s.id, db: this.lv[s.id] + (s.wind ? 0 : revDb) + (s.speechLike ? informational : 0) - (s.event ? 20 : 0) }));
+      const dist = this.room.talkerDistance || 1.5, rc = this._rc(2);
+      if (this.talker.on && isFinite(lateA)) parts.push({ id: 'reverb', db: lateA + LATE_W });
+      parts.sort((a, b) => b.db - a.db);
+      const directA = this.talker.level - 20 * Math.log10(dist) - (this.talker.facing ? 0 : 6);
+      this.result = { speechA, noiseA, noiseLong, noiseOnly, lateA, snr, eff, goal, grade, hearingAid, worst: parts[0] && speechA != null && parts[0].db > speechA - goal ? parts[0].id : null,
+        rt: this.rt, criticalDistance: rc, directA, informational };
+      this.emit('update', this.result);
+    }
+  }
+
   // ---------- saved audiograms (only in this browser) ----------
   const audiograms = {
     list: () => store.get('audiograms', []),
@@ -478,6 +701,6 @@
     get: name => audiograms.list().find(a => a.name === name) || null
   };
 
-  root.HearingEngine = { _audio: audio, audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, LevelMeter, Simulator, calibration, resume, sharpStatus, store,
+  root.HearingEngine = { _audio: audio, audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, LevelMeter, Simulator, RoomScene, makeRoomIR, calibration, resume, sharpStatus, store,
     dsp: { AUD_F, tnAt, hlAt, makeBands, prescribe, wdrcGain, scoreRoom, RoomAnalyzer, makeHearingAid, makeHearingLoss } };
 })(typeof window !== 'undefined' ? window : globalThis);

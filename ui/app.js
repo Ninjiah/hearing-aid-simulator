@@ -13,40 +13,46 @@ const PRESETS = [[40, 45, 50, 55, 60, 65, 70, 70], [15, 20, 25, 35, 40, 45, 50, 
 
 // ================= LISTENING EXAMPLES TAB =================
 // ----- audiogram (the child's hearing): drag the rings, blue shows the sound right now -----
-const ag = $('ag'), YMIN = -10, YMAX = 120;
-let geo = null, drag = -1, viz = null;
-const lx = f => { const a = Math.log(200), b = Math.log(10000); return geo.l + (Math.log(f) - a) / (b - a) * (geo.w - geo.l - geo.r); };
-const ly = d => geo.t + (d - YMIN) / (YMAX - YMIN) * (geo.h - geo.t - geo.b);
-function drawAg() {
-  const W = ag.clientWidth, H = ag.clientHeight; if (!W) return;
-  const narrow = W < 520, hl = sim.hl;
-  geo = { w: W, h: H, l: narrow ? 34 : 46, r: 12, t: 26, b: 12 };
-  let s = '';
-  for (let d = 0; d <= 120; d += narrow ? 20 : 10) s += `<line x1="${geo.l}" x2="${W - geo.r}" y1="${ly(d)}" y2="${ly(d)}" stroke="var(--line)"/><text x="${geo.l - 6}" y="${ly(d) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${d}</text>`;
-  for (const [f, tx] of [[250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k']]) s += `<line x1="${lx(f)}" x2="${lx(f)}" y1="${geo.t}" y2="${H - geo.b}" stroke="var(--line)"/><text x="${lx(f)}" y="16" text-anchor="middle" font-size="12" fill="var(--mute)">${tx}${f === 250 && !narrow ? ' Hz' : ''}</text>`;
-  s += `<rect x="${geo.l}" y="${ly(-10)}" width="${W - geo.l - geo.r}" height="${ly(20) - ly(-10)}" fill="var(--mute)" opacity=".12"/>`;
-  s += `<text x="${W - geo.r - 6}" y="${ly(18)}" text-anchor="end" font-size="12" fill="var(--mute)">${t('agNormal')}</text>`;
-  if (!narrow) s += `<text x="${geo.l + 6}" y="${H - geo.b - 8}" font-size="12" fill="var(--mute)">${t('agAxis')}</text>`;
-  s += `<g id="vz"></g><polyline points="${AUD_F.map((f, i) => `${lx(f)},${ly(hl[i])}`).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
-  AUD_F.forEach((f, i) => s += `<circle data-i="${i}" cx="${lx(f)}" cy="${ly(hl[i])}" r="${narrow ? 10 : 9}" fill="var(--bg)" stroke="var(--red)" stroke-width="3" style="cursor:ns-resize" tabindex="0" role="slider" aria-label="${f} Hz" aria-valuenow="${hl[i]}" aria-valuemin="-10" aria-valuemax="120"/>`);
-  ag.innerHTML = s;
-  ag.innerHTML = s;
+const YMIN = -10, YMAX = 120;
+let viz = null;
+// draggable audiogram editor; used in Lyssningsexempel (with the live sound overlay) and in the Simulator
+function makeAg(ag, opt = {}) {
+  let geo = null, drag = -1;
+  const lx = f => { const a = Math.log(200), b = Math.log(10000); return geo.l + (Math.log(f) - a) / (b - a) * (geo.w - geo.l - geo.r); };
+  const ly = d => geo.t + (d - YMIN) / (YMAX - YMIN) * (geo.h - geo.t - geo.b);
+  function draw() {
+    const W = ag.clientWidth, H = ag.clientHeight; if (!W) return;
+    const narrow = W < 520, hl = sim.hl;
+    geo = { w: W, h: H, l: narrow ? 34 : 46, r: 12, t: 26, b: 12 };
+    let s = '';
+    for (let d = 0; d <= 120; d += narrow ? 20 : 10) s += `<line x1="${geo.l}" x2="${W - geo.r}" y1="${ly(d)}" y2="${ly(d)}" stroke="var(--line)"/><text x="${geo.l - 6}" y="${ly(d) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${d}</text>`;
+    for (const [f, tx] of [[250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k']]) s += `<line x1="${lx(f)}" x2="${lx(f)}" y1="${geo.t}" y2="${H - geo.b}" stroke="var(--line)"/><text x="${lx(f)}" y="16" text-anchor="middle" font-size="12" fill="var(--mute)">${tx}${f === 250 && !narrow ? ' Hz' : ''}</text>`;
+    s += `<rect x="${geo.l}" y="${ly(-10)}" width="${W - geo.l - geo.r}" height="${ly(20) - ly(-10)}" fill="var(--mute)" opacity=".12"/>`;
+    s += `<text x="${W - geo.r - 6}" y="${ly(18)}" text-anchor="end" font-size="12" fill="var(--mute)">${t('agNormal')}</text>`;
+    if (!narrow) s += `<text x="${geo.l + 6}" y="${H - geo.b - 8}" font-size="12" fill="var(--mute)">${t('agAxis')}</text>`;
+    s += `${opt.viz ? '<g class="vz"></g>' : ''}<polyline points="${AUD_F.map((f, i) => `${lx(f)},${ly(hl[i])}`).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
+    AUD_F.forEach((f, i) => s += `<circle data-i="${i}" cx="${lx(f)}" cy="${ly(hl[i])}" r="${narrow ? 10 : 9}" fill="var(--bg)" stroke="var(--red)" stroke-width="3" style="cursor:ns-resize" tabindex="0" role="slider" aria-label="${f} Hz" aria-valuenow="${hl[i]}" aria-valuemin="-10" aria-valuemax="120"/>`);
+    ag.innerHTML = s;
+  }
+  new ResizeObserver(draw).observe(ag);
+  ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; drag = +c.dataset.i; ag.setPointerCapture(e.pointerId); e.preventDefault(); });
+  ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); setHl(drag, YMIN + (e.clientY - r.top - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
+  ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
+  ag.addEventListener('keydown', e => { const c = e.target.closest('circle'); if (!c) return; const i = +c.dataset.i; if (e.key === 'ArrowDown') { setHl(i, sim.hl[i] + 5); e.preventDefault(); } if (e.key === 'ArrowUp') { setHl(i, sim.hl[i] - 5); e.preventDefault(); } ag.querySelector(`circle[data-i="${i}"]`).focus(); });
+  return { draw, lx, ly, svg: ag, geo: () => geo };
 }
-const agRO = new ResizeObserver(drawAg); agRO.observe(ag);
-function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); setProfile(null); drawAg(); }
-ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; drag = +c.dataset.i; ag.setPointerCapture(e.pointerId); e.preventDefault(); });
-ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); setHl(drag, YMIN + (e.clientY - r.top - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
-ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
-ag.addEventListener('keydown', e => { const c = e.target.closest('circle'); if (!c) return; const i = +c.dataset.i; if (e.key === 'ArrowDown') { setHl(i, sim.hl[i] + 5); e.preventDefault(); } if (e.key === 'ArrowUp') { setHl(i, sim.hl[i] - 5); e.preventDefault(); } ag.querySelector(`circle[data-i="${i}"]`).focus(); });
+const agMain = makeAg($('ag'), { viz: true }), agRoom = makeAg($('agRoom'));
+function drawAg() { agMain.draw(); agRoom.draw(); }
+function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); setProfile(null); drawAg(); if (typeof roomSim !== 'undefined') roomSim.hearingChanged(); }
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 L.onChange(drawAg);
 // hearing aid setting (child / adult prescription)
 const renderRule = () => $('rule').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rule === sim.rule));
-$('rule').querySelectorAll('button').forEach(b => b.onclick = () => { sim.setRule(b.dataset.rule); renderRule(); });
+$('rule').querySelectorAll('button').forEach(b => b.onclick = () => { sim.setRule(b.dataset.rule); renderRule(); roomSim.hearingChanged(); });
 renderRule();
 
 function drawViz(cur) {
-  const g = ag.querySelector('#vz'); if (!g || !geo) return;
+  const g = agMain.svg.querySelector('.vz'), { lx, ly } = agMain; if (!g || !agMain.geo()) return;
   if (!cur) { g.innerHTML = ''; return; }
   let pts = [], dots = '';
   cur.layout.bands.forEach((b, j) => {
@@ -130,60 +136,18 @@ function renderViz(show, r) {
   fog.target = nz; if (show) fogStart();
   el.setAttribute('aria-label', `${t('vNoise')} ${nz == null ? '–' : Math.round(nz)} dB(A), ${t('vSpeech')} ${snr == null ? '–' : Math.round(snr)} dB`);
 }
-// ----- C: fog animation on a canvas, 60 fps, fed straight from the analyzer's 100 ms blocks -----
-const fog = { raf: 0, pos: null, last: 0, lvl: null, hy: null, target: null };
-function fogStart() { if (!fog.raf) fog.raf = requestAnimationFrame(fogDraw); }
-function fogDraw(now) {
-  fog.raf = 0;
-  const cv = $('fogCv'), an = room.analyzer;
-  if (!cv || !cv.isConnected || !room.running || !an) { fog.pos = null; fog.hy = null; return; }
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !h) { fog.raf = requestAnimationFrame(fogDraw); return; }
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-  const B = an.blocks, cnt = an.blockCount, dt = fog.last ? Math.min(100, now - fog.last) : 16; fog.last = now;
-  // smooth clock in blocks: runs at real time, gently pulled toward the data, never ahead of it
-  if (fog.pos == null) fog.pos = cnt; fog.pos += dt / 100; fog.pos += (cnt - 0.6 - fog.pos) * 0.04; if (fog.pos > cnt) fog.pos = cnt;
-  // fog level = background noise (eased); before the first result, a low percentile of recent blocks
-  let tgt = fog.target; if (tgt == null && B.length > 10) { const s = B.slice(-50).map(b => b.la).sort((a, b) => a - b); tgt = s[Math.floor(s.length * 0.2)]; }
-  if (tgt != null) fog.lvl = fog.lvl == null ? tgt : fog.lvl + (tgt - fog.lvl) * 0.04;
-  // vertical scale follows the room: goal line (noise + 15) about a quarter from the top, fog in the lower third
-  const lvl = fog.lvl == null ? 45 : fog.lvl, lo = lvl - 12, hi = lvl + 24;
-  const navB = document.querySelector('.topbar').getBoundingClientRect().bottom - cv.getBoundingClientRect().top;
-  const top = Math.max(10, navB + 10), bot = 4, Y = d => top + (hi - d) / (hi - lo) * (h - top - bot);
-  const md = document.querySelector('#viz .micdot'); if (md) md.style.top = Math.max(8, navB + 8) + 'px';
-  // speech "snake": one point per 100 ms block, pen fixed 2/3 from the left, history scrolls left
-  const head = w * 2 / 3, ppb = Math.max(2.5, head / 90), n = Math.ceil(head / ppb) + 2;
-  const pts = [];
-  for (let g = Math.floor(fog.pos) - n; g < cnt; g++) {
-    const li = B.length - 1 - (cnt - 1 - g); if (li < 1 || li >= B.length) continue;
-    const at = k => B[Math.max(0, Math.min(B.length - 1, li + k))].la, v = (at(-2) + 2 * at(-1) + 3 * at(0) + 2 * at(1) + at(2)) / 9; // smoothing
-    const x = head - (fog.pos - g) * ppb; if (x > head) continue; pts.push([x, Y(v)]);
+// ----- C: fog animation (ui/fog.js), fed straight from the analyzer's 100 ms blocks -----
+const fog = { target: null };
+const fogView = makeFog($('fogCv'), {
+  source: () => room.running && room.analyzer ? { blocks: room.analyzer.blocks, count: room.analyzer.blockCount, target: fog.target } : null,
+  label: t,
+  top: () => { // the graph extends behind the transparent top bar
+    const navB = document.querySelector('.topbar').getBoundingClientRect().bottom - $('fogCv').getBoundingClientRect().top;
+    const md = document.querySelector('#viz .micdot'); if (md) md.style.top = Math.max(8, navB + 8) + 'px';
+    return navB;
   }
-  if (pts.length > 1) {
-    fog.hy = fog.hy == null ? pts[pts.length - 1][1] : fog.hy + (pts[pts.length - 1][1] - fog.hy) * 0.3; pts.push([head, fog.hy]);
-    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
-    for (let k = 1; k < pts.length - 1; k++) { const mx = (pts[k][0] + pts[k + 1][0]) / 2, my = (pts[k][1] + pts[k + 1][1]) / 2; c.quadraticCurveTo(pts[k][0], pts[k][1], mx, my); }
-    c.lineTo(head, fog.hy);
-    c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineJoin = 'round'; c.lineCap = 'round'; c.shadowColor = 'rgba(255,255,255,.55)'; c.shadowBlur = 10; c.stroke(); c.shadowBlur = 0;
-    c.beginPath(); c.arc(head, fog.hy, 6, 0, 2 * Math.PI); c.fillStyle = '#fff'; c.fill();
-  }
-  if (fog.lvl != null) {
-    const fy = Y(fog.lvl), wave = (x, a, p) => fy + a * Math.sin(x / 38 + now / 700 + p) + a * 0.6 * Math.sin(x / 15 - now / 430 + p);
-    for (const [a, p, al] of [[5, 2, 0.28], [4, 0, 0.7]]) {
-      c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 6; x += 6) c.lineTo(x, wave(x, a, p) - (al < 0.5 ? 6 : 0)); c.lineTo(w, h); c.closePath();
-      c.fillStyle = `rgba(255,255,255,${al})`; c.fill();
-    }
-    const font = getComputedStyle(document.body).fontFamily;
-    if (h - fy > 34) { c.fillStyle = 'rgba(18,24,33,.7)'; c.font = `800 15px ${font}`; c.textAlign = 'center'; c.fillText(`${t('vNoise')} ${Math.round(fog.lvl)} dB(A)`, w / 2, Math.min(h - 12, fy + 30)); }
-    const gy = Y(fog.lvl + 15);
-    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.setLineDash([7, 6]); c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); c.setLineDash([]);
-    c.font = `700 12px ${font}`; const lw = c.measureText(t('vFogGoal')).width + 14;
-    c.fillStyle = 'rgba(0,0,0,.38)'; c.beginPath(); c.roundRect ? c.roundRect(w - 10 - lw, gy - 22, lw, 18, 9) : c.rect(w - 10 - lw, gy - 22, lw, 18); c.fill();
-    c.fillStyle = '#fff'; c.textAlign = 'right'; c.fillText(t('vFogGoal'), w - 17, gy - 9);
-  }
-  fog.raf = requestAnimationFrame(fogDraw);
-}
+});
+function fogStart() { fogView.start(); }
 $('viz').onclick = () => showNote('exC', 9000);
 $('viz').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('viz').click(); } };
 
@@ -298,7 +262,7 @@ function renderProfile() {
 function useProfile(id) {
   if (id.startsWith('s:')) { const a = E.audiograms.get(id.slice(2)); if (!a) return; sim.setAudiogram(a.hl); if (a.rule) { sim.setRule(a.rule); renderRule(); } }
   else sim.setAudiogram(PRESETS[+id.slice(2)]);
-  setProfile(id); drawAg();
+  setProfile(id); drawAg(); roomSim.hearingChanged();
   if (room.listening) room.setListen(true, { audiogram: sim.hl, rule: sim.rule, mode: room.listenMode }); // hear the new profile right away
 }
 let profOpener = null;
@@ -355,7 +319,8 @@ L.onChange(setCalStatus);
 
 // ================= TABS =================
 // #environment (default), #examples (old #simulate), #settings, #calibrate (opened from settings)
-const VIEWS = { environment: 't-env', examples: 't-sim', settings: 't-set', calibrate: 't-cal' };
+const VIEWS = { environment: 't-env', simulator: 't-room', examples: 't-sim', settings: 't-set', calibrate: 't-cal' };
+const roomSim = initRoomSim({ L, hearing: () => ({ hl: sim.hl, rule: sim.rule }) });
 function view() { const h = location.hash.slice(1); return h === 'simulate' ? 'examples' : VIEWS[h] ? h : 'environment'; }
 function showTab() {
   const v = view();
@@ -363,17 +328,19 @@ function showTab() {
   renderProfile();
   for (const k in VIEWS) $(VIEWS[k]).classList.toggle('hide', k !== v);
   const cur = v === 'calibrate' ? 'settings' : v;
-  [['environment', 'tab-env'], ['examples', 'tab-sim'], ['settings', 'tab-set']].forEach(([k, id]) => k === cur ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current'));
+  [['environment', 'tab-env'], ['simulator', 'tab-room'], ['examples', 'tab-sim'], ['settings', 'tab-set']].forEach(([k, id]) => k === cur ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current'));
   if (v !== 'calibrate') {
     if (meter.running) meter.stop();
     if (calOrig != null && E.calibration.get() !== calOrig) E.calibration.set(calOrig); // left without saving: undo nudges
     calOrig = null;
   }
+  if (v === 'simulator') roomSim.show(); else roomSim.hide();
   const env = v === 'environment';
   document.body.classList.toggle('envmode', env);
   if (env) { sim.stop(); renderRoom(); return; }
   setBg(null); room.stop();
   if (v === 'examples') drawAg(); else sim.stop();
+  if (v === 'simulator') { window.scrollTo(0, 0); return; }
   if (v === 'settings') setCalStatus();
   if (v === 'calibrate') { if (calOrig == null) calOrig = E.calibration.get(); calMsg = null; calRender(); }
   window.scrollTo(0, 0);
