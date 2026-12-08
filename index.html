@@ -17,10 +17,10 @@
 <link rel="canonical" href="https://ninjiah.github.io/hearing-aid-simulator/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=93b77f02">
+<link rel="stylesheet" href="ui/app.css?v=8bb6f53e">
 </head>
 <body>
-<header class="topbar"><button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button></header>
+<header class="topbar"><button id="msBtn" class="msbtn hide" data-ta="msSaveAria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span></span></button><button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button></header>
 
 <!-- ================= ROOM TAB ================= -->
 <main id="t-env" class="room">
@@ -60,6 +60,30 @@
       <div class="profsave"><input type="text" id="profName" data-tp="agNamePh" maxlength="40"><button id="profSaveBtn" class="go" data-t="profSaveUse"></button></div>
       <p class="sheetp" id="profMsg" aria-live="polite"></p>
     </details>
+  </div>
+</div>
+<div id="msSheet" class="sheet hide" role="dialog" aria-modal="true" aria-labelledby="msSaveH">
+  <div class="sheetbox">
+    <div class="sheethead"><h2 id="msSaveH" data-t="msSaveH"></h2><button id="msClose" class="sheetx" data-ta="close">✕</button></div>
+    <div class="mssum" id="msSum"></div>
+    <p class="sheetp" id="msWarn"></p>
+    <h3 data-t="msRoom"></h3>
+    <div class="plist" id="msRooms"></div>
+    <div id="msNewBox" class="hide">
+      <input type="text" id="msRoomName" data-tp="msRoomName" maxlength="60" class="msin">
+      <div class="seg" id="msType" role="group" data-ta="msType"><button data-v="class" data-t="tyClass"></button><button data-v="preschool" data-t="tyPreschool"></button><button data-v="other" data-t="tyOther"></button></div>
+    </div>
+    <h3 data-t="msPos"></h3>
+    <div class="chips mschips" id="msPosChips"></div>
+    <input type="text" id="msPosIn" data-tp="msPosPh" maxlength="40" class="msin">
+    <h3 data-t="msStage"></h3>
+    <div class="seg" id="msStage" role="group" data-ta="msStage"><button data-v="before" data-t="stBefore"></button><button data-v="after" data-t="stAfter"></button></div>
+    <h3 data-t="msCond"></h3>
+    <div class="seg" id="msCond" role="group" data-ta="msCond"><button data-v="empty" data-t="cdEmpty"></button><button data-v="active" data-t="cdActive"></button></div>
+    <h3 data-t="msNote"></h3>
+    <input type="text" id="msNoteIn" data-tp="msNotePh" maxlength="120" class="msin">
+    <p class="sheetp" id="msMsg" aria-live="polite"></p>
+    <button id="msSaveBtn" class="go wide" data-t="msSaveBtn"></button>
   </div>
 </div>
 <div id="intro" class="intro hide" role="dialog" aria-modal="true" aria-labelledby="i1h">
@@ -161,6 +185,11 @@
     <details><summary data-t="fitDetH"></summary><p class="small" data-t="fitDetP"></p><div class="scroll"><table id="fitTab"></table></div></details>
   </section>
   <section class="card">
+    <h2 data-t="msSetH"></h2>
+    <p class="small" data-t="msSetP"></p>
+    <a class="btnlink" href="#measurements" data-t="msSetLink"></a>
+  </section>
+  <section class="card">
     <h2 data-t="setMicH"></h2>
     <p class="calstatus" id="sCal"></p>
     <a class="btnlink" href="#calibrate" data-t="calLink"></a>
@@ -171,6 +200,28 @@
     <a class="btnlink" href="om/" data-t="aboutMore"></a>
     <details><summary data-t="howH"></summary><p data-th="how1"></p><p data-th="how2"></p><p data-th="how3"></p><p data-th="how4"></p><p data-th="how5"></p><p data-th="how6"></p></details>
   </section>
+</main>
+
+<!-- ================= SAVED MEASUREMENTS (rooms, positions, report) ================= -->
+<main id="t-meas" class="page hide">
+  <div id="msList">
+    <h1 data-t="msH1"></h1>
+    <p class="lede" data-t="msLede"></p>
+    <div class="msacts"><button id="msCsvAll" data-t="msCsvAll"></button><button id="msBackup" data-t="msBackup"></button><label class="msimp"><span data-t="msImport"></span><input type="file" id="msImport" accept="application/json,.json"></label></div>
+    <p class="sheetp" id="msListMsg" aria-live="polite"></p>
+    <div class="msrooms" id="msRoomList"></div>
+  </div>
+  <div id="msRoomView" class="hide">
+    <p class="noprint"><a href="#measurements" class="calback" data-t="msBack"></a></p>
+    <h1 id="msRH"></h1>
+    <p class="lede" id="msRMeta"></p>
+    <div class="msacts noprint"><button id="msPrint" class="go" data-t="msPrint"></button><button id="msCsv" data-t="msCsv"></button><button id="msRename" data-t="msRename"></button><button id="msDel" data-t="msDelRoom"></button></div>
+    <section class="card"><h2 data-t="msSumH"></h2><div class="scroll"><table id="msSumTab" class="mstab"></table></div></section>
+    <section class="card"><h2 data-t="msRtH"></h2><div id="msRtChart" class="msrt"></div></section>
+    <section class="card"><h2 data-t="msPosH"></h2><div id="msPosList"></div></section>
+    <p class="small" data-t="msAbout"></p>
+    <p class="small" data-t="msSii"></p>
+  </div>
 </main>
 
 <!-- ================= CALIBRATION PAGE ================= -->
@@ -207,15 +258,16 @@
 </nav>
 
 <!-- engine (no UI) -->
-<script src="engine/dsp.js?v=68063e4f"></script>
-<script src="engine/engine.js?v=474a0c6f"></script>
+<script src="engine/dsp.js?v=9cd9d78e"></script>
+<script src="engine/engine.js?v=ee85636b"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=a31c5d7b"></script>
+<script src="ui/i18n.js?v=0a81481b"></script>
 <script src="ui/fog.js?v=da774e32"></script>
 <script src="ui/rooms.js?v=7c924383"></script>
 <script src="ui/room-vardagsrum.js?v=d8c02105"></script>
 <script src="ui/sim.js?v=81890752"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/app.js?v=c57cf764"></script>
+<script src="ui/survey.js?v=41d3ed91"></script>
+<script src="ui/app.js?v=36276019"></script>
 </body>
 </html>

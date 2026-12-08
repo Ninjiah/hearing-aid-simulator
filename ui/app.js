@@ -108,9 +108,9 @@ sim.on('fitting', e => fitTable(e.rows)); L.onChange(() => fitTable(lastFit || s
 
 // ================= ROOM TAB =================
 // note: a short message shown in place of the tip for a few seconds (clap result, headphones, row explanation)
-let note = null, noteT = null, mleft = 0;
-const noteOr = def => room.measuring && mleft ? t(room.measuring + 'Now', { n: mleft }) : note ? t(note, { p: profileName() }) : def;
-function showNote(key, ms = 6000) { note = key; clearTimeout(noteT); renderRoom(); if (ms) noteT = setTimeout(() => { note = null; renderRoom(); }, ms); }
+let note = null, noteT = null, mleft = 0, noteVars = null;
+const noteOr = def => room.measuring && mleft ? t(room.measuring + 'Now', { n: mleft }) : note ? t(note, Object.assign({ p: profileName() }, noteVars)) : def;
+function showNote(key, ms = 6000, vars = null) { note = key; noteVars = vars; clearTimeout(noteT); renderRoom(); if (ms) noteT = setTimeout(() => { note = null; renderRoom(); }, ms); }
 const DOTS = { good: '#fff', ok: '#ffd27a', bad: '#ff9aa8' };
 function setFact(id, v, val, forced) {
   const el = $(id), lvl = v == null ? null : v >= 80 ? 'good' : v >= 50 ? 'ok' : 'bad';
@@ -178,7 +178,7 @@ function renderRoom() {
     head.textContent = t(k[0]); sub.textContent = t(k[1]); verdict(null); renderViz(false); return setBg(null);
   }
   if (!r) {
-    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = on ? noteOr(t('listeningSub')) : note ? t(note) : t('idleSub'); verdict(null); setBg(null); renderViz(on, null);
+    head.textContent = t(on ? 'listening' : 'idleHead'); sub.textContent = on ? noteOr(t('listeningSub')) : note ? t(note, noteVars || undefined) : t('idleSub'); verdict(null); setBg(null); renderViz(on, null);
     ['fSharp', 'fRt'].forEach(id => setFact(id, null, '', '')); return;
   }
   const lvl = r.score >= 80 ? 'good' : r.score >= 60 ? 'ok' : 'bad';
@@ -220,7 +220,7 @@ $('eClap').onclick = async e => {
   e.stopPropagation();
   $('eClap').disabled = true; showNote('clapNow', 0);
   const r = await room.clap();
-  showNote(r.ok ? 'clapOk' : r.why === 'notRunning' ? null : r.why, 5000);
+  showNote(r.ok ? 'clapN' : r.why === 'notRunning' ? null : r.why, r.ok ? 7000 : 5000, r.ok ? { n: r.n } : null);
 };
 // tap a row: one-sentence explanation
 const EX = { fNoise: 'ex_noise', fSnr: 'ex_snr', fSharp: 'ex_sharp', fRt: 'ex_rt' };
@@ -319,15 +319,16 @@ L.onChange(setCalStatus);
 
 // ================= TABS =================
 // #environment (default), #examples (old #simulate), #settings, #calibrate (opened from settings)
-const VIEWS = { environment: 't-env', simulator: 't-room', examples: 't-sim', settings: 't-set', calibrate: 't-cal' };
+const VIEWS = { measurements: 't-meas', environment: 't-env', simulator: 't-room', examples: 't-sim', settings: 't-set', calibrate: 't-cal' };
+const survey = initSurvey({ L, room, sim, profileName, showNote });
 const roomSim = initRoomSim({ L, hearing: () => ({ hl: sim.hl, rule: sim.rule }) });
-function view() { const h = location.hash.slice(1); return h === 'simulate' ? 'examples' : VIEWS[h] ? h : 'environment'; }
+function view() { const h = location.hash.slice(1).split('/')[0]; return h === 'simulate' ? 'examples' : VIEWS[h] ? h : 'environment'; }
 function showTab() {
   const v = view();
   document.documentElement.style.setProperty('--navh', document.querySelector('.topbar').offsetHeight + 'px');
   renderProfile();
   for (const k in VIEWS) $(VIEWS[k]).classList.toggle('hide', k !== v);
-  const cur = v === 'calibrate' ? 'settings' : v;
+  const cur = v === 'calibrate' ? 'settings' : v === 'measurements' ? 'environment' : v;
   [['environment', 'tab-env'], ['simulator', 'tab-room'], ['examples', 'tab-sim'], ['settings', 'tab-set']].forEach(([k, id]) => k === cur ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current'));
   if (v !== 'calibrate') {
     if (meter.running) meter.stop();
@@ -342,6 +343,8 @@ function showTab() {
   if (v === 'examples') drawAg(); else sim.stop();
   if (v === 'simulator') { window.scrollTo(0, 0); return; }
   if (v === 'settings') setCalStatus();
+  if (v === 'measurements') survey.show(location.hash.slice(1).split('/')[1] || null);
+  else if (document.title !== t('title')) document.title = t('title');
   if (v === 'calibrate') { if (calOrig == null) calOrig = E.calibration.get(); calMsg = null; calRender(); }
   window.scrollTo(0, 0);
 }

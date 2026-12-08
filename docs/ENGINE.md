@@ -58,6 +58,23 @@ Result object:
 
 Clap failure reasons: `clapQuiet`, `clapNoDecay`, `clapNone`, `notRunning`.
 
+A successful `clap()` resolves `{ok: true, rt, last, bands, n}`: `rt` is the mean over this session's claps, `bands` the mean
+reverberation time per octave `{125, 250, 500, 1000, 2000, 4000}` (s or null). Per octave the decay is noise-compensated,
+truncated where it meets the background, Schroeder-integrated and fitted over -5..-25 dB (T20), else T15/T10; an octave needs
+the clap 20 dB above its background. A balloon pop gives better low octaves than a hand clap. `room.rtBands()` gives the same means.
+
+`room.snapshot(hl, rule)` returns everything worth saving about the current measurement:
+`{at, seconds, leq, l10, l90, lmax, noiseA, noiseMeasured, speechA, snr, talkMeasured, rt, rtBands, claps, sharp, sii, siiUn, cal: {offset, saved}, mic}`.
+Level statistics (LAeq, LA10, LA90, LAmax from 100 ms blocks) cover the whole session since Start, except while a clap is analysed.
+
+## Saved room measurements
+
+`HearingEngine.rooms` (localStorage `hs_rooms`, this browser only): `list()`, `get(id)`, `create(name, type)`, `update(id, fields)`,
+`remove(id)`, `add(id, measurement)`, `removeItem(id, mid)`, `positions()`, `exportJson()`, `importJson(text)`.
+A measurement is a snapshot plus `{pos, stage: 'before'|'after', cond: 'empty'|'active', note, profile, hl}`.
+`HearingEngine.LIMITS` holds the reference values the report compares with (approximate SS 25268 sound class C for classrooms and
+preschools: reverberation ≤ 0.5 s, 125 Hz ≤ 0.6 s; installation noise ≤ 30 dB(A); speech +15 dB above background).
+
 ## Simulator: hear through a hearing aid
 
 ```js

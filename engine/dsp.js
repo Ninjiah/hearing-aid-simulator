@@ -5,6 +5,7 @@ const AUD_F = [250, 500, 1000, 2000, 3000, 4000, 6000, 8000];
 const TN_F = [125, 250, 500, 1000, 2000, 3000, 4000, 6000, 8000, 12000];
 const TN_V = [22, 11, 4.4, 2.4, -1.3, -5.8, -5.4, 4.4, 12.6, 20];
 // 1/3-octave centres and rough long-term average speech spectrum (Byrne et al. 1994 shape), dB at 70 dB overall
+const OCT_F = [125, 250, 500, 1000, 2000, 4000]; // octave bands for reverberation time
 const TO_F = [125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000];
 const LTASS = [57, 56, 56, 58, 59, 58, 58, 56, 53, 52, 50, 49, 47, 46, 46, 45, 44, 42, 40];
 // SII 1/3-octave band importance (ANSI S3.5, 160-8000 Hz; 125 given 0)
@@ -242,9 +243,18 @@ class RoomAnalyzer {
     this.buf = new Float32Array(this.N); this.cnt = 0;
     this.re = new Float64Array(this.N); this.im = new Float64Array(this.N); this.P = new Float64Array(this.N / 2 + 1);
     this.bp = new Float64Array(this.layout.bands.length);
+    // octave bands for reverberation time (125 Hz - 4 kHz): which analysis bands belong to which octave
+    this.octF = OCT_F; this.octOf = this.layout.bands.map(b => OCT_F.findIndex(f => b.fc >= f / Math.SQRT2 && b.fc < f * Math.SQRT2));
     this.maxBlocks = Infinity; this.reset();
   }
-  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.blockCount = 0; this.tagged = { quiet: [], talk: [] }; this.clap = null; this.clapWatch = null; this.frames = 0; this.hfBg = null; this.hfHist = []; this.sharp = []; this.lastSharp = -1e9; this.onSharp = null; }
+  reset() { this.env = []; this.blocks = []; this.acc = null; this.accN = 0; this.phase = 'live'; this.blockCount = 0; this.tagged = { quiet: [], talk: [] }; this.clap = null; this.clapWatch = null; this.frames = 0; this.hfBg = null; this.hfHist = []; this.sharp = []; this.lastSharp = -1e9; this.onSharp = null; this.resetStats(); }
+  // level statistics over the whole measurement (not limited by maxBlocks): LAeq, LA10/50/90, LAmax (100 ms blocks ~ 'fast')
+  resetStats() { this.stats = { n: 0, sum: 0, max: -Infinity, hist: new Uint32Array(300) }; }
+  levelStats() {
+    const S = this.stats; if (S.n < 10) return null;
+    const at = q => { let c = 0; const k = S.n * q; for (let i = S.hist.length - 1; i >= 0; i--) { c += S.hist[i]; if (c >= k) return i / 2; } return 0; }; // level exceeded q of the time
+    return { leq: dbp(S.sum / S.n), l10: at(0.1), l50: at(0.5), l90: at(0.9), lmax: S.max, seconds: S.n / 10 };
+  }
   push(x) { // x: calibrated internal units
     const { N, hop } = this;
     for (let i = 0; i < x.length; i++) {
@@ -268,16 +278,31 @@ class RoomAnalyzer {
     if (this.accN === 10) { // 100 ms block
       const lv = Array.from(this.acc, v => dbp(v / 10) + REF);
       const blk = { la: lv.pop(), bands: lv, phase: this.phase };
+      const S = this.stats; if (!this.clapWatch) { S.n++; S.sum += 10 ** (blk.la / 10); if (blk.la > S.max) S.max = blk.la; S.hist[clamp(Math.round(blk.la * 2), 0, 299)]++; } // claps are not part of the room's level
       this.blocks.push(blk); this.blockCount++;
       const tg = this.tagged[this.phase]; if (tg) { tg.push(blk); if (tg.length > 300) tg.shift(); } // measured phases are kept until re-measured
       if (this.blocks.length > this.maxBlocks) this.blocks.shift();
       this.acc.fill(0); this.accN = 0;
     }
-    if (this.clapWatch) this._clapFrame();
+    if (this.clapWatch) {
+      const o = this.clapWatch.oct, e = new Float64Array(OCT_F.length);
+      for (let j = 0; j < this.bp.length; j++) if (this.octOf[j] >= 0) e[this.octOf[j]] += this.bp[j];
+      o.push(e); this.clapWatch.env.push(this.env[this.env.length - 1]); this._clapFrame();
+    }
   }
-  startClap() { this.clapWatch = { t0: this.env.length, peak: -1e9, pi: -1, done: false }; this.clap = null; }
+  startClap() { this.clapWatch = { t0: this.env.length, peak: -1e9, pi: -1, done: false, oct: [], env: [], octNoise: this.octaveNoise() }; this.clap = null; }
+  // background level per octave (power, internal units): 10th percentile of recent 100 ms blocks
+  octaveNoise() {
+    const B = this.blocks.slice(-300);
+    return OCT_F.map((_, o) => {
+      if (!B.length) return 1e-12;
+      const v = B.map(b => b.bands.reduce((s, l, j) => s + (this.octOf[j] === o ? 10 ** ((l - REF) / 10) : 0), 0));
+      return pct(v, 0.1);
+    });
+  }
   _clapFrame() {
-    const w = this.clapWatch, e = this.env, i = e.length - 1, nz = this.noiseLevel();
+    // uses the watch's own envelope copy: this.env is trimmed at 30 s, which used to shift the peak index
+    const w = this.clapWatch, e = w.env, i = e.length - 1, nz = this.noiseLevel();
     if (e[i] > w.peak) { w.peak = e[i]; w.pi = i; }
     if (w.pi >= 0 && i - w.pi > 250) { // 2.5 s after peak: evaluate
       this.clapWatch = null;
@@ -288,8 +313,29 @@ class RoomAnalyzer {
       const firstBelow = tail.findIndex(v => v < bot);
       if (xs.length < 3 || firstBelow < 0) { this.clap = { ok: false, why: 'clapNoDecay' }; return; }
       const sl = slope(xs.filter((_, k) => k < firstBelow), ys.filter((_, k) => k < firstBelow));
-      this.clap = sl < 0 ? { ok: true, rt: clamp(-60 / sl, 0.1, 4) } : { ok: false, why: 'clapNoDecay' };
+      this.clap = sl < 0 ? { ok: true, rt: clamp(-60 / sl, 0.1, 4), bands: this._octaveRt(w) } : { ok: false, why: 'clapNoDecay' };
     }
+  }
+  // reverberation time per octave from the clap: Schroeder backward integration of the noise-compensated decay,
+  // truncated where it meets the background; T20 (-5..-25 dB) when the range allows, else T15 or T10, else null
+  _octaveRt(w) {
+    const out = {}, start = w.pi; // index of the broadband peak in w.oct (same frames as w.env)
+    OCT_F.forEach((f, o) => {
+      const e = w.oct.map(v => v[o]), n = w.octNoise[o];
+      let p = start; for (let k = Math.max(0, start - 3); k < Math.min(e.length, start + 4); k++) if (e[k] > e[p]) p = k;
+      if (p < 0 || !(e[p] > n * 10 ** 2)) { out[f] = null; return; } // needs 20 dB above the background in this octave
+      let T = e.length; for (let k = p + 2; k < e.length; k++) if ((e[k - 1] + e[k] + (e[k + 1] || e[k])) / 3 < n * 2) { T = k; break; }
+      const d = e.slice(p, T).map(v => Math.max(v - n, 0)), S = new Float64Array(d.length);
+      for (let k = d.length - 1, acc = 0; k >= 0; k--) { acc += d[k]; S[k] = acc; }
+      const db = Array.from(S, v => 10 * Math.log10(v / S[0] + 1e-30)), range = Math.min(e[p] / n > 0 ? 10 * Math.log10(e[p] / n) - 10 : 0, 40);
+      for (const lo of [25, 20, 15]) {
+        if (range < lo) continue;
+        const xs = [], ys = []; db.forEach((v, k) => { if (v <= -5 && v >= -lo) { xs.push(k * 0.01); ys.push(v); } });
+        if (xs.length >= 4) { const sl = slope(xs, ys); if (sl < 0) { out[f] = clamp(-60 / sl, 0.1, 4); return; } }
+      }
+      out[f] = null;
+    });
+    return out;
   }
   noiseLevel(phase) {
     const b = this.blocks.filter(x => !phase || x.phase === phase).map(x => x.la);
@@ -402,4 +448,4 @@ function scoreRoom(s) {
   return { total, grade, parts, headline, tips: tips.slice(0, 4).map(x => x.k) };
 }
 
-if (typeof module !== 'undefined') module.exports = { makeHearingAid, makeHearingLoss, RoomAnalyzer, scoreRoom, prescribe, wdrcGain, makeBands, AUD_F, REF, tnAt, hlAt };
+if (typeof module !== 'undefined') module.exports = { OCT_F, makeHearingAid, makeHearingLoss, RoomAnalyzer, scoreRoom, prescribe, wdrcGain, makeBands, AUD_F, REF, tnAt, hlAt };

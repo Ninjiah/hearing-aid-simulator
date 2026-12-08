@@ -274,3 +274,65 @@ body.live .rsub{font-size:clamp(16px,4.2vw,19px)}
 .stog i{width:34px;height:20px}.stog i::after{width:14px;height:14px}.srow.on .stog i::after{transform:translateX(14px)}
 .svol{gap:2px}.svol button{width:36px;min-height:36px;font-size:16px}.svol output{min-width:54px;font-size:13px}
 }
+
+/* saved measurements: top-bar Save button on the room screen, save sheet, rooms list, report (prints on white) */
+.topbar{display:flex;gap:8px;align-items:center}
+.msbtn{display:none;pointer-events:auto;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;border-radius:99px;background:rgba(0,0,0,.18);color:#fff;border:1.5px solid rgba(255,255,255,.6);font-size:15px}
+.msbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+body.envmode .msbtn{display:flex}
+.msbtn.ping{animation:ping 1.6s ease-in-out infinite;background:#fff;color:#121821;border-color:#fff}
+@media(prefers-reduced-motion:reduce){.msbtn.ping{animation:none}}
+.mssum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.mssum span{background:var(--card);border-radius:12px;padding:6px 10px;line-height:1.25}
+.mssum span.miss{opacity:.55}
+.mssum small{display:block;color:var(--mute);font-size:12px}.mssum b{font-size:16px;white-space:nowrap}
+.msin{width:100%;margin-top:8px}
+.mschips{margin-bottom:0}
+#msSheet .seg{margin-bottom:0}
+#msSaveBtn{margin-top:14px}
+.msacts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.msimp{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.msimp input{position:absolute;opacity:0;width:1px;height:1px}
+.msimp:focus-within{outline:3px solid #fff;outline-offset:2px}
+.msrooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.msroom{display:flex;flex-direction:column;gap:4px;color:#fff;text-decoration:none}
+.msroom>b{font-size:19px}.msroom>small{color:var(--mute)}
+.mschipsro{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mschipsro span{font-size:13px;padding:3px 9px;border-radius:99px;background:var(--card2)}
+.mschipsro span.ok b{color:#7be3a6}.mschipsro span.bad b{color:#ffb3bd}
+#t-meas .card+.card{margin-top:14px}
+.mstab td small{display:block;font-size:12px;color:var(--mute)}
+.mstab td.ok{color:#7be3a6;font-weight:700}.mstab td.bad{color:#ffb3bd;font-weight:700}
+.mstab td.lim,.mstab td.diff{color:var(--mute)}
+
+
+.msdel{min-height:36px;width:36px;padding:0;border-radius:10px;color:var(--mute)}
+.msrt svg{width:100%;height:auto;max-width:640px;display:block}
+.msrt text{font-size:14px;fill:var(--mute)}
+.msrt .gl{stroke:var(--line)}.msrt .lim{stroke:#fff;stroke-width:2;stroke-dasharray:5 4}
+.msrt rect.b0{fill:#8db7ff}.msrt rect.b1{fill:#7be3a6}.msrt rect.over{fill-opacity:1;stroke:#ff6b7d;stroke-width:2}
+.msrt .legend i.b0{background:#8db7ff}.msrt .legend i.b1{background:#7be3a6}.msrt .legend i.lim{background:#fff;height:2px}
+#msSumTab td:first-child,#msSumTab th:first-child{white-space:normal;min-width:7.5em}
+#msSumTab td,#msSumTab th{padding:6px 5px}
+#msSumTab small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.msitem{border-top:1px solid var(--line);padding:10px 0 4px}
+.msitem .mssum{margin:8px 0 6px}
+.mshead{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.mshead b{color:#fff}
+.mshead .msdel{margin-left:auto}
+.mssum span.ok b{color:#7be3a6}.mssum span.bad b{color:#ffb3bd}
+@media print{
+  html,body{background:#fff!important;color:#000;padding:0;color-scheme:light}
+  h3,.msrt .legend,.legend span{color:#333!important}
+  .mssum span{background:none;border:1px solid #bbb}.mshead b{color:#000}.mssum span.ok b{color:#05612f}.mssum span.bad b{color:#a3001b}.mshead,.mssum small{color:#333}
+  .msitem{break-inside:avoid}
+  .tabbar,.topbar,.noprint,#msList,.sheet,.intro{display:none!important}
+  .page{padding:0;max-width:none}
+  .card{background:none;padding:8px 0;border-top:1px solid #999;border-radius:0}
+  #msSumTab small,.lede,.small,.mstab td small,.mstab td.lim,.mstab td.diff,.mstab tr.msnote td,.msrt text{color:#333;fill:#333}
+  th,td{border-color:#bbb}
+  .mstab td.ok{color:#05612f}.mstab td.bad{color:#a3001b}
+  .msrt .lim{stroke:#000}.msrt rect.b0{fill:#4a78c9}.msrt rect.b1{fill:#2f9d62}.msrt .gl{stroke:#ccc}
+  .msrt .legend i.lim{background:#000}
+  .msrt svg{max-width:16cm}
+  h1{font-size:24pt}
+}
