@@ -13,6 +13,15 @@ window.initRoomSim = function ({ L, hearing }) {
   scene.setSource('tvnews', true);
   const VOICE = [['vQuiet', 55], ['vNormal', 60], ['vRaised', 66], ['vShout', 72]];
   let voice = 1, selected = null, loading = false;
+  // per-source volume: offset in dB from the room's default level, 3 dB steps (TV news and sport share one)
+  const off = {}, VSTEP = 3, VMIN = -12, VMAX = 9;
+  const volIds = id => id === 'tv' ? ['tvnews', 'tvsport'] : [id];
+  const baseLv = id => room.sources.find(s => s.id === id).level;
+  function nudge(id, d) {
+    const o = Math.max(VMIN, Math.min(VMAX, (off[id] || 0) + d * VSTEP)); off[id] = o;
+    volIds(id).forEach(x => scene.setLevel(x, baseLv(x) + o));
+    if (!isOn(id)) tap('src', id); else render();
+  }
   scene.setTalker({ level: VOICE[voice][1], facing: true });
   scene.setMode(E.store.get('simMode', 'aided'));
 
@@ -54,6 +63,7 @@ window.initRoomSim = function ({ L, hearing }) {
   $('simModes').onclick = e => { const b = e.target.closest('button'); if (!b) return; scene.setMode(b.dataset.m); E.store.set('simMode', b.dataset.m); render(); ensureRunning(); };
   $('simPlay').onclick = () => ensureRunning(true);
   $('simPause').onclick = () => scene.stop();
+  $('simSel').onclick = e => { const b = e.target.closest('[data-vol]'); if (b && selected) nudge(selected.id, +b.dataset.vol); };
 
   async function ensureRunning(force) {
     if (scene.running || loading) return;
@@ -103,7 +113,7 @@ window.initRoomSim = function ({ L, hearing }) {
     $('simVoice').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === voice));
     $('simFace').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.f === '1') === scene.talker.facing));
     $('simVoiceDb').textContent = `${VOICE[voice][1]} dB(A) ${t('at1m')}`;
-    $('simRt').textContent = t('simRt', { v: L.num(scene.rt, 1) });
+    $('simRt').textContent = t('simRt', { v: L.num(scene.rt, 2) });
     $('simPlay').textContent = loading ? t('simLoading') : t('simStart');
     $('simPlay').classList.toggle('hide', scene.running); $('simPause').classList.toggle('hide', !scene.running); $('simPause').textContent = t('simPause');
     $('simStage').classList.toggle('idle', !scene.running);
@@ -111,7 +121,9 @@ window.initRoomSim = function ({ L, hearing }) {
     if (selected) {
       const { kind, id } = selected, on = kind === 'src' ? isOn(id) : absOn[id];
       const name = kind === 'src' ? srcName(id) : nm(room.absorbers.find(a => a.id === id).name);
-      $('simSel').innerHTML = `<b>${name}</b> <span class="selst">${t(kind === 'src' ? (on ? 'selOn' : 'selOff') : (on ? 'selHere' : 'selGone'))}</span><br><span>${t('ex_' + id)}</span>`;
+      const lvId = kind === 'src' ? (id === 'tv' ? (scene.isOn('tvsport') ? 'tvsport' : 'tvnews') : id) : null;
+      const vol = lvId ? `<span class="selvol" role="group" aria-label="${t('volAria')}"><button data-vol="-1" aria-label="${t('volDown')}">−</button><span>${Math.round(baseLv(lvId) + (off[id] || 0))} dB(A)</span><button data-vol="1" aria-label="${t('volUp')}">+</button></span>` : '';
+      $('simSel').innerHTML = `<b>${name}</b> <span class="selst">${t(kind === 'src' ? (on ? 'selOn' : 'selOff') : (on ? 'selHere' : 'selGone'))}</span>${vol}<br><span>${t('ex_' + id)}</span>`;
     } else $('simSel').textContent = t('simHint');
     chips();
   }

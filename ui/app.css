@@ -257,3 +257,4 @@ body.live .rsub{font-size:clamp(16px,4.2vw,19px)}
 @keyframes rvHa{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.4)}}
 @media (prefers-reduced-motion:reduce){.roomsvg *{animation:none!important}}
 .fig.agsmall{height:220px;margin:4px 0 8px}
+.selvol{display:inline-flex;align-items:center;gap:6px;margin-left:10px;vertical-align:middle;color:#fff;font-size:14px;font-weight:700}.selvol button{min-height:40px;width:40px;padding:0;border-radius:50%;font-size:18px;line-height:1}
