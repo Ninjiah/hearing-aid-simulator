@@ -61,7 +61,7 @@ window.initSurvey = function (o) {
     if (sel.newRoom) { const nm = $('msRoomName').value.trim(); if (!nm) { $('msMsg').textContent = t('msNeedRoom'); return $('msRoomName').focus(); } rid = E.rooms.create(nm, sel.type).id; }
     const pos = ($('msPosIn').value.trim() || sel.pos).slice(0, 40); if (!pos) { $('msMsg').textContent = t('msNeedPos'); return $('msPosIn').focus(); }
     const s = room.snapshot(sim.hl, sim.rule) || snap; // latest numbers at the moment of saving
-    E.rooms.add(rid, Object.assign(s, { pos, stage: sel.stage, cond: sel.cond, note: $('msNoteIn').value.trim().slice(0, 120), profile: profileName(), hl: sim.hl.slice() }));
+    E.rooms.add(rid, Object.assign(s, { pos, stage: sel.stage, cond: sel.cond, note: $('msNoteIn').value.trim().slice(0, 120), profile: profileName(), hl: sim.hl.slice(), hlR: sim.hlR ? sim.hlR.slice() : null }));
     sel.room = rid; sel.newRoom = false; lastSaved = rid;
     closeSave(); o.showNote('msSavedNote', 5000, { r: E.rooms.get(rid).name, p: pos }); renderBtn();
   };

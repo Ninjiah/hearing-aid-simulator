@@ -336,3 +336,12 @@ body.envmode .msbtn{display:flex}
   .msrt svg{max-width:16cm}
   h1{font-size:24pt}
 }
+/* binaural: headphones tag on the Simulator stage, ear choice under the audiogram */
+.phonestag{position:absolute;left:10px;top:10px;margin:0;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:99px;background:rgba(0,0,0,.45);color:#fff;font-size:13px;font-weight:700;pointer-events:none}
+.phonestag svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2}
+.earbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:2px 0 10px}
+.earbar .seg{margin:0;flex:1;min-width:220px}
+.earlink{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);min-height:44px;cursor:pointer}
+.earlink input{width:20px;height:20px;accent-color:var(--blue)}
+.earseg .eR{color:var(--red);font-style:normal;font-weight:800}.earseg .eL{color:var(--blue);font-style:normal;font-weight:800}
+#prof .earlink{margin:2px 0 6px}#prof h3.hide{display:none}

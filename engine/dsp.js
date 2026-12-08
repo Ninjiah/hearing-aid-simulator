@@ -182,7 +182,7 @@ function makeHearingAid(fs, hl, opt = {}) {
   });
   // microphone: self-noise floor (~28 dB SPL broadband) and input clipping at 110 dB SPL peak
   const noiseAmp = 10 ** ((28 - REF) / 20) * Math.sqrt(3), clip = 10 ** ((110 - REF) / 20) * Math.SQRT2;
-  let seed = 12345;
+  let seed = opt.seed || 12345;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 * 2 - 1; };
   const tmp = { b: new Float32Array(0) };
   return {

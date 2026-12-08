@@ -17,7 +17,7 @@
 <link rel="canonical" href="https://ninjiah.github.io/hearing-aid-simulator/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui/app.css?v=8bb6f53e">
+<link rel="stylesheet" href="ui/app.css?v=f618720d">
 </head>
 <body>
 <header class="topbar"><button id="msBtn" class="msbtn hide" data-ta="msSaveAria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span></span></button><button id="helpBtn" class="helpbtn" data-ta="helpAria">?</button></header>
@@ -56,7 +56,9 @@
     <h3 data-t="agPresetGroup"></h3><div class="plist" id="profPresets"></div>
     <details id="profNew"><summary data-t="profNewSum"></summary>
       <p class="sheetp" data-t="agEnterHelp"></p>
-      <div class="aggrid" id="profGrid"></div>
+      <label class="earlink"><input type="checkbox" id="profTwo"><span data-t="earTwo"></span></label>
+      <h3 class="hide" id="profGridRH" data-t="earR"></h3><div class="aggrid" id="profGrid"></div>
+      <h3 class="hide" id="profGridLH" data-t="earL"></h3><div class="aggrid" id="profGridL"></div>
       <div class="profsave"><input type="text" id="profName" data-tp="agNamePh" maxlength="40"><button id="profSaveBtn" class="go" data-t="profSaveUse"></button></div>
       <p class="sheetp" id="profMsg" aria-live="polite"></p>
     </details>
@@ -104,7 +106,7 @@
     <section class="card" aria-labelledby="ag-h">
       <div class="cardhead"><h2 id="ag-h" data-t="profH"></h2><button class="pchip" aria-haspopup="dialog"><span class="plbl"></span><i aria-hidden="true">▾</i></button></div>
       <div class="fig" id="agfig"><svg id="ag" role="img" data-ta="agAria"></svg></div>
-      <div class="legend"><span><i style="background:var(--red)"></i><span data-t="lgThr"></span></span><span><i style="background:var(--blue)"></i><span data-t="lgSound"></span></span></div>
+      <div class="legend"><span><i style="background:var(--red)"></i><span data-t="lgThr"></span></span><span><i style="background:var(--amber)"></i><span data-t="lgSound"></span></span></div>
       <p class="small" data-t="hlHelp"></p>
     </section>
     <section class="card" aria-labelledby="ls-h">
@@ -144,7 +146,7 @@
         <button data-m="haout" role="radio"><b data-t="smHaout"></b><span data-t="smHaoutS"></span></button>
         <button data-m="aided" role="radio"><b data-t="smAided"></b><span data-t="smAidedS"></span></button>
       </div>
-      <div class="stage" id="simStage"><div id="roomPic"></div><button id="simPlay" class="simplay"></button></div>
+      <div class="stage" id="simStage"><div id="roomPic"></div><p class="phonestag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg><span id="simPhonesTag"></span></p><button id="simPlay" class="simplay"></button></div>
       <div class="selrow"><p class="simsel" id="simSel" aria-live="polite"></p><button id="simPause" class="simpause hide"></button></div>
       <div class="simverdict hide" id="simVerdict"><span class="vicon" id="simVIcon" aria-hidden="true"></span><div><b id="simHead" aria-live="polite"></b><span id="simWhy"></span></div></div>
       <div class="simfog" id="simFogBox" role="img"><canvas id="simFog"></canvas></div>
@@ -258,16 +260,16 @@
 </nav>
 
 <!-- engine (no UI) -->
-<script src="engine/dsp.js?v=9cd9d78e"></script>
-<script src="engine/engine.js?v=ee85636b"></script>
+<script src="engine/dsp.js?v=8cbc3e44"></script>
+<script src="engine/engine.js?v=19d3086c"></script>
 <!-- interface -->
-<script src="ui/i18n.js?v=8c6840b0"></script>
+<script src="ui/i18n.js?v=b81629c0"></script>
 <script src="ui/fog.js?v=da774e32"></script>
-<script src="ui/rooms.js?v=7c924383"></script>
+<script src="ui/rooms.js?v=cfce4104"></script>
 <script src="ui/room-vardagsrum.js?v=d8c02105"></script>
-<script src="ui/sim.js?v=81890752"></script>
+<script src="ui/sim.js?v=900ac0f1"></script>
 <script src="ui/scenes.js?v=520ef7a9"></script>
-<script src="ui/survey.js?v=41d3ed91"></script>
-<script src="ui/app.js?v=36276019"></script>
+<script src="ui/survey.js?v=cda3f106"></script>
+<script src="ui/app.js?v=2bae052f"></script>
 </body>
 </html>

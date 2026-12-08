@@ -23,7 +23,7 @@ room.stop();
 const c = await room.clap();  // {ok:true, rt} or {ok:false, why}
 await room.guided({ quiet: 10, talk: 15 });  // guided check, emits 'step'; room.skip() jumps to free listening
 room.measure('quiet' | 'talk', sec?);           // on-demand measurement (default 10 s / 15 s), emits 'measure' {phase,left} / {phase,done,ok}; kept until re-measured. room.measured(phase), room.measuring
-room.setListen(true, { audiogram, rule });  // hear the room live through the hearing aid (perceived), headphones only
+room.setListen(true, { audiogram, audiogramR, rule });  // hear the room live through the hearing aid (perceived), headphones only; audiogramR = right ear (stereo out, one aid per ear)
 room.setListenMode('aid' | 'child');           // 'child' (default): HA + hearing loss; 'aid': HA output only, trimmed -20 dB. Saved as hs_listenMode.
 ```
 
@@ -79,7 +79,8 @@ preschools: reverberation ≤ 0.5 s, 125 Hz ≤ 0.6 s; installation noise ≤ 30
 
 ```js
 const sim = new HearingEngine.Simulator();       // audiogram/rule remembered between visits
-sim.setAudiogram([40,45,50,55,60,65,70,70]);     // dB HL at 250,500,1k,2k,3k,4k,6k,8k Hz
+sim.setAudiogram([40,45,50,55,60,65,70,70]);     // dB HL at 250,500,1k,2k,3k,4k,6k,8k Hz, both ears
+sim.setAudiogram(left, right);                   // different ears: sim.hl = left, sim.hlR = right (null when the same); sim.ears = [left, right]
 sim.setRule('dsl');                              // 'dsl' child-like or 'nal' adult-like
 await sim.loadScene(SCENES[1], 1);               // or sim.loadFile(file, 65) / sim.loadBuffer(x, fs, source)
 sim.play(); sim.setMode('aided'); sim.setVolume(0); sim.stop();
@@ -90,15 +91,49 @@ sim.fitting();                                   // prescription table rows
 ```
 
 Modes: `normal`, `unaided` (hearing loss), `aided` (perceived with the aid), `haout` (aid output).
+Output is stereo: when the ears differ each ear gets its own hearing aid and hearing loss (clips and live mic are mono in, so both ears get the same sound in).
 
 Events: `status {key, vars}` (keys listed in engine.js, text in i18n.js), `playing {playing}`,
 `score {summary, source}`, `fitting {rows}`, `live {on}`, `processed`.
+
+## RoomScene: the interactive room (Simulator tab)
+
+```js
+const sc = new HearingEngine.RoomScene(ROOMS[0]);  // sources carry az (degrees, 0 = ahead/talker, + = right)
+sc.setSource('tvnews', true); sc.setLevel('tvnews', 58); sc.setRT(0.35);
+sc.setTalker({ level: 60, facing: true }); sc.setMode('clean' | 'haout' | 'aided');
+sc.setHearing(hl, rule, hlR);                      // hlR = right ear, omit/null = same
+await sc.start(); sc.stop();
+sc.on('update', r => {});                          // every 250 ms
+```
+
+`update` result: `snr` (better ear + `lift`), `eff` (minus informational masking), `goal`, `grade`, `noiseA`/`speechA` (better ear),
+`ear` ('L'|'R'), `snrEar {L, R}` (acoustic, per ear), `earPenalty {L, R}`, `betterEarBands`, `binaural`, `lift` (= betterEarBands + binaural - penalty; the fog's goal line moves down by it), `worst`.
+
+### Binaural model
+
+- Each source is rendered to both ears from its direction. Own ears (`clean`): the browser's HRTF panner (head + outer ear).
+  Hearing aids (`haout`, `aided`): behind-the-ear microphones, modelled as a spherical head without outer ear
+  (Brown & Duda 1998: head-shadow filter + interaural delay per ear). Both paths are calibrated so a frontal source
+  gives its nominal dB(A) at each ear (`test/t4.js`). Room reverb is a 2-channel impulse response (decorrelated tail).
+  Wind noise is independent at the two hearing aid mics, stronger on the fan's side.
+- Each ear has its own hearing aid (independent compression, as without a binaural link) and hearing-loss simulation.
+- Analysis per ear: the better ear's SNR, plus the gain from taking the better ear per frequency band (SII weights).
+- Binaural interaction bonus (on top of the better ear): max 2.5 dB for normal hearing (ITD gain about 2-2.5 dB with noise
+  at 90 degrees, Bronkhorst & Plomp 1988/1989), max 1.2 dB aided (bilaterally aided spatial release is several dB smaller
+  than normal, Marrone et al. 2008; BTE mics lose outer-ear cues and independent compression flattens level differences),
+  reduced further with asymmetric loss (0 at 40 dB difference in PTA). It is scaled by how far the maskers are from the
+  talker's direction (|sin az| / 0.7, capped at 1), power weighted; diffuse reverb counts half.
+- Hearing aid users: the ear with more loss is charged (PTA difference) / 3 dB (Plomp 1986, distortion term), only when
+  comparing the ears; symmetric hearing gives the same verdict as before.
+- Limits: the reverberant part is not shaped by the outer ear (so the open ear's small directivity advantage over BTE mics
+  is not modelled); sources are at ear height and fixed; the robot vacuum does not move in space.
 
 ## Shared
 
 - `HearingEngine.calibration.get() / set(db) / matchReading(analyzer, dBA)`: microphone offset, saved in the browser.
 - `HearingEngine.mic`: after start, `{label, bluetoothInput, bluetoothPresent, switched}`. The engine prefers the built-in mic when a Bluetooth headset is connected; browsers (especially iOS) may ignore that.
-- `HearingEngine.audiograms.list() / save(name, hl, rule) / get(name) / remove(name)`: named audiograms saved in this browser only (localStorage).
+- `HearingEngine.audiograms.list() / save(name, hl, rule, hlR) / get(name) / remove(name)`: named audiograms saved in this browser only (localStorage). `hlR` (right ear) is stored only when it differs; older entries without it mean both ears.
 - `HearingEngine.resume()`: unlock audio (call from a tap on iOS).
 - `HearingEngine.dsp`: the raw DSP functions (`scoreRoom`, `RoomAnalyzer`, `makeHearingAid`, `makeHearingLoss`, ...), also usable in Node for tests.
 
