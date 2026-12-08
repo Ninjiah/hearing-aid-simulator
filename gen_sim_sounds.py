@@ -1,6 +1,6 @@
 """Prepares the Simulator room sounds: python3 gen_sim_sounds.py <source dir> [<talker wav>]
 Source dir holds one file per sound (mp3/wav), named by id (fan.mp3, tvnews.mp3, ...). The noise sources were
-generated with ElevenLabs sound effects; the talker is Piper TTS (Swedish NST voice, CC0).
+generated with ElevenLabs sound effects; the talker with ElevenLabs speech (eleven_v4, Swedish voice Evelina).
 Each sound is made mono 32 kHz, trimmed, made a seamless loop (1 s crossfade) unless it is a one-shot event,
 and scaled so its A-weighted level is 70 dB(A) when played at gain 1 (internal units: 1.0 = 100 dB SPL,
 so 70 dB(A) = A-weighted RMS 0.0316). The engine then sets each source's level in dB(A) at the listener.

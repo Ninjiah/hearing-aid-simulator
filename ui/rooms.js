@@ -1,5 +1,5 @@
 /* Simulator rooms. Levels are dB(A) at the listener (typical values from the "Hemma noise disturbances" list).
-   Sounds: sim/<room>/<id>.mp3, made by gen_sim_sounds.py from ElevenLabs sound effects (eleven_text_to_sound_v3); talker: Piper TTS Swedish NST voice (CC0).
+   Sounds: sim/<room>/<id>.mp3, made by gen_sim_sounds.py from ElevenLabs sound effects (eleven_text_to_sound_v3); talker: ElevenLabs eleven_v4, Swedish voice Evelina.
    absorbers: acoustic items the user can toggle; area = absorption in m² sabine. RT60 = 0.161 * volume / total area. */
 window.ROOMS = [{
   id: 'vardagsrum', env: 'home',
