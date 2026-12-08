@@ -148,6 +148,7 @@
     const act = lv.filter(v => v > top - 20), lev = 10 * Math.log10(act.reduce((s, v) => s + 10 ** (v / 10), 0) / act.length);
     const g = 10 ** ((target - 100 - lev) / 20); for (let i = 0; i < x.length; i++) x[i] *= g;
   }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
   const sharpStatus = sh => !sh || sh.total === 0 ? 'none' : sh.last60 >= 3 ? 'recurring' : sh.last60 >= 1 ? 'sometimes' : 'once';
 
   // ======================================================================
@@ -177,7 +178,7 @@
   // events: state {state:'idle'|'live'|'blocked'|'muted'}, update {result}, sharp {level}, clap {ok, rt|why}, listen {on}
   // ======================================================================
   class RoomMonitor extends Emitter {
-    constructor(opt = {}) { super(); this.windowSec = opt.windowSec || 30; this.state = 'idle'; this.result = null; this.clapRt = null; }
+    constructor(opt = {}) { super(); this.windowSec = opt.windowSec || 30; this.state = 'idle'; this.result = null; this.clapRt = null; this.claps = []; }
     get running() { return !!this._stop; }
     async start() {
       if (this._stop) return;
@@ -190,7 +191,7 @@
       this._fails = 0; this._lastRevive = 0; audio.lastBlock = Date.now();
       const iv = setInterval(() => { this._watch(); this._tick(); }, 1000);
       this._stop = () => { this._tap(); this._keep && this._keep.stop(); clearInterval(iv); try { wake && wake.release(); } catch (e) {} };
-      this.result = null; this.clapRt = null; this._set('live');
+      this.result = null; this.clapRt = null; this.claps = []; this._set('live');
       return true;
     }
     _tapOn(stream) {
@@ -246,7 +247,10 @@
           if (an.clap || Date.now() - t0 > timeoutMs) {
             clearInterval(iv);
             let r;
-            if (an.clap && an.clap.ok) { this.clapRt = an.clap.rt; r = { ok: true, rt: an.clap.rt }; }
+            if (an.clap && an.clap.ok) {
+              this.claps.push(an.clap); // several claps (or balloons) in one session are averaged
+              this.clapRt = mean(this.claps.map(c => c.rt)); r = { ok: true, rt: this.clapRt, last: an.clap.rt, bands: this.rtBands(), n: this.claps.length };
+            }
             else { an.clapWatch = null; r = { ok: false, why: an.clap ? an.clap.why : 'clapNone' }; }
             this.emit('clap', r); this._tick(); res(r);
           }
@@ -286,6 +290,29 @@
       });
     }
     get measuring() { return this._m ? this._m.phase : null; }
+    // mean reverberation time per octave over this session's claps ({125: s|null, ...})
+    rtBands() {
+      const out = {}; for (const f of OCT_F) { const v = this.claps.map(c => c.bands && c.bands[f]).filter(x => x != null); out[f] = v.length ? mean(v) : null; }
+      return out;
+    }
+    // everything worth saving about this measurement, in plain numbers (dB(A), dB, s). hl/rule: for the speech audibility index
+    snapshot(hl, rule) {
+      const an = this.analyzer; if (!an) return null;
+      const st = an.levelStats(), s = an.summary(hl || null, rule || null);
+      if (!st || !s) return null;
+      const r1 = v => v == null || !isFinite(v) ? null : Math.round(v * 10) / 10, r2 = v => v == null || !isFinite(v) ? null : Math.round(v * 100) / 100;
+      const rtb = this.rtBands(), bands = {}; for (const f in rtb) bands[f] = r2(rtb[f]);
+      return {
+        at: Date.now(), seconds: Math.round(st.seconds),
+        leq: r1(st.leq), l10: r1(st.l10), l90: r1(st.l90), lmax: r1(st.lmax),
+        noiseA: r1(s.noiseA), noiseMeasured: this.measured('quiet'),
+        speechA: r1(s.speechA), snr: r1(s.snr), talkMeasured: this.measured('talk'),
+        rt: this.claps.length ? r2(this.clapRt) : null, rtBands: bands, claps: this.claps.length,
+        sharp: s.sharp ? s.sharp.total : 0,
+        sii: s.sii == null ? null : Math.round(s.sii * 100), siiUn: s.siiUn == null ? null : Math.round(s.siiUn * 100),
+        cal: { offset: r1(audio.cal - 115), saved: !!store.get('calDate', null) }, mic: mic.label || ''
+      };
+    }
     measured(phase) { return !!(this.analyzer && this.analyzer.tagged[phase] && this.analyzer.tagged[phase].length >= 20); }
     skip() { if (this._g) { this._g = null; if (this.analyzer) { this.analyzer.phase = 'live'; this.analyzer.clapWatch = null; } this.emit('step', { step: 'aborted' }); } }
     get guiding() { return !!this._g; }
@@ -701,6 +728,36 @@
     get: name => audiograms.list().find(a => a.name === name) || null
   };
 
-  root.HearingEngine = { _audio: audio, audiograms, VERSION, MODES, mic, Emitter, RoomMonitor, LevelMeter, Simulator, RoomScene, makeRoomIR, calibration, resume, sharpStatus, store,
+  // ---------- saved room measurements (only in this browser): rooms -> measurements at positions ----------
+  // room: {id, name, type:'class'|'preschool'|'other', note, created, items:[measurement]}
+  // measurement: RoomMonitor.snapshot() + {id, pos (position name), stage:'before'|'after', note, profile (name), hl}
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const rooms = {
+    list: () => store.get('rooms', []),
+    _put(all) { all.sort((a, b) => b.updated - a.updated); store.set('rooms', all); },
+    get: id => rooms.list().find(r => r.id === id) || null,
+    create(name, type, note) {
+      const r = { id: uid(), name: String(name).trim().slice(0, 60) || '?', type: type || 'class', note: note || '', created: Date.now(), updated: Date.now(), items: [] };
+      const all = rooms.list(); all.push(r); rooms._put(all); return r;
+    },
+    update(id, fields) { const all = rooms.list(), r = all.find(x => x.id === id); if (!r) return null; Object.assign(r, fields, { id, updated: Date.now() }); rooms._put(all); return r; },
+    remove(id) { store.set('rooms', rooms.list().filter(r => r.id !== id)); },
+    add(id, m) { const all = rooms.list(), r = all.find(x => x.id === id); if (!r) return null; const it = Object.assign({ id: uid() }, m); r.items.push(it); r.updated = Date.now(); rooms._put(all); return it; },
+    removeItem(id, mid) { const all = rooms.list(), r = all.find(x => x.id === id); if (!r) return; r.items = r.items.filter(m => m.id !== mid); rooms._put(all); },
+    // positions used before (for suggestions), most recent first
+    positions() { const seen = []; rooms.list().forEach(r => r.items.slice().reverse().forEach(m => { if (m.pos && !seen.includes(m.pos)) seen.push(m.pos); })); return seen; },
+    // backup: JSON text of all rooms; import merges by id
+    exportJson: () => JSON.stringify({ app: 'hearing-aid-simulator', kind: 'rooms', version: 1, rooms: rooms.list() }, null, 1),
+    importJson(text) {
+      const d = JSON.parse(text), inc = Array.isArray(d) ? d : d.rooms; if (!Array.isArray(inc)) throw new Error('format');
+      const all = rooms.list(); let n = 0;
+      for (const r of inc) { if (!r || !r.id || !Array.isArray(r.items)) continue; const i = all.findIndex(x => x.id === r.id); if (i >= 0) all[i] = r; else all.push(r); n++; }
+      rooms._put(all); return n;
+    }
+  };
+  // reference values: SS 25268 sound class C for teaching rooms and preschools (approximate, verify against the standard),
+  // reverberation time per octave (s), background noise from installations (LAeq, empty room), speech-to-noise target for hearing aid users
+  const LIMITS = { rt: { 125: 0.6, 250: 0.5, 500: 0.5, 1000: 0.5, 2000: 0.5, 4000: 0.5 }, noise: 30, snr: 15 };
+  root.HearingEngine = { _audio: audio, audiograms, rooms, LIMITS, OCT_F, VERSION, MODES, mic, Emitter, RoomMonitor, LevelMeter, Simulator, RoomScene, makeRoomIR, calibration, resume, sharpStatus, store,
     dsp: { AUD_F, tnAt, hlAt, makeBands, prescribe, wdrcGain, scoreRoom, RoomAnalyzer, makeHearingAid, makeHearingLoss } };
 })(typeof window !== 'undefined' ? window : globalThis);
