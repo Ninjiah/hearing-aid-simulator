@@ -475,17 +475,31 @@
   // events: state {running}, update {result} every 250 ms, event {id} when a one-shot sound plays
   // ======================================================================
   const RS_MODES = ['clean', 'haout', 'aided'];
-  // exponential-decay white-noise impulse response, split into early (direct excluded, 3-50 ms) and late (> 50 ms) parts.
-  // White, so its power gain is 1 at every frequency: reverb never changes a source's spectrum balance or calibrated level.
+  // Room impulse response (direct sound excluded), split into early (3-50 ms) and late (> 50 ms) parts:
+  // a few discrete early reflections (floor, walls, ceiling) plus a diffuse exponential tail whose highs die out
+  // faster than the mids, as in a real furnished room. Scaled so its power gain is 1 in the 0.5-2 kHz speech region,
+  // which keeps every source's calibrated level and makes the reverb level follow the room model, not the filter.
   function makeRoomIR(fs, rt, seed = 1) {
     const n = Math.round(fs * Math.min(2.5, rt * 1.4 + 0.05)), e50 = Math.round(fs * 0.05), d0 = Math.round(fs * 0.003);
     let s = seed >>> 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
-    const h = new Float32Array(n); let en = 0;
-    for (let i = d0; i < n; i++) { h[i] = rnd() * Math.exp(-6.91 * (i / fs) / rt); en += h[i] * h[i]; }
-    const k = 1 / Math.sqrt(en || 1); for (let i = 0; i < n; i++) h[i] *= k;
+    const h = new Float32Array(n); let y = 0;
+    for (let i = d0; i < n; i++) {
+      const t = i / fs, fc = 1800 + 10000 * Math.exp(-t / (0.45 * rt)), a = Math.exp(-2 * Math.PI * fc / fs);
+      y = (1 - a) * rnd() + a * y; h[i] = y * Math.exp(-6.91 * t / rt) * (1 + 1.2 * (1 - a)); // (1 - a) term keeps mids level
+    }
+    let peak = 0; for (let i = d0; i < e50; i++) peak = Math.max(peak, Math.abs(h[i]));
+    [[4.5, 0.9], [7.2, -0.75], [9.8, 0.6], [13.5, -0.55], [17.6, 0.45], [23, -0.4], [29, 0.32], [37, -0.25]].forEach(([ms, g]) => {
+      const i = Math.round(fs * ms / 1000); if (i < n) h[i] += g * peak * 2.2 * Math.exp(-6.91 * (ms / 1000) / rt);
+    });
+    // power gain in the speech region -> 1
+    let N = 1; while (N < n) N *= 2;
+    const re = new Float64Array(N), im = new Float64Array(N); re.set(h); makeFFT(N)(re, im, false);
+    const k0 = Math.floor(500 * N / fs), k1 = Math.ceil(2000 * N / fs); let pw = 0;
+    for (let k = k0; k <= k1; k++) pw += re[k] * re[k] + im[k] * im[k];
+    const g = 1 / Math.sqrt(pw / (k1 - k0 + 1) || 1); for (let i = 0; i < n; i++) h[i] *= g;
     const early = h.slice(0, e50), late = new Float32Array(n); late.set(h.subarray(e50), e50);
-    let ee = 0; for (const v of early) ee += v * v;
-    return { early, late, full: h, earlyShare: ee };
+    let ee = 0, et = 0; for (let i = 0; i < n; i++) { et += h[i] * h[i]; if (i < e50) ee += h[i] * h[i]; }
+    return { early, late, full: h, earlyShare: ee / et };
   }
   function pctl(a, p) { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.floor(p * (s.length - 1))))]; }
   const dbSum = arr => 10 * Math.log10(arr.reduce((s, v) => s + 10 ** (v / 10), 0) || 1e-12);
@@ -609,13 +623,13 @@
       // talker: level is dB(A) at 1 m straight ahead.
       // Talking into the room (listener beside/behind the talker's head): the direct sound drops about 8 dB and the
       // highs another 10 dB (head shadow and mouth directivity), and the strong early reflections now come from the far
-      // walls, later and weaker: 30 % of the early energy moves into the late, smearing part. The total reverberant
+      // walls, later and weaker: 15 % of the early energy moves into the late, smearing part. The total reverberant
       // energy stays the same (same voice power, same room). So: less clear sound, same echo, dull and distant speech.
       const tk = this.talker, f = tk.facing, tRev = 1 / this._rc(2), es = this._earlyShare || 0.6;
       set(g.tLevel.gain, tk.on ? 10 ** ((tk.level - 70) / 20) : 0);
       set(g.tDirect.gain, (1 / dist) * (f ? 1 : 10 ** (-8 / 20))); set(g.tShelf.gain, f ? 0 : -10);
-      set(g.tSendE.gain, tRev * (f ? 1 : Math.sqrt(0.7)));
-      set(g.tSendL.gain, tRev * (f ? 1 : Math.sqrt((1 - es * 0.7) / Math.max(0.05, 1 - es))));
+      set(g.tSendE.gain, tRev * (f ? 1 : Math.sqrt(0.85)));
+      set(g.tSendL.gain, tRev * (f ? 1 : Math.sqrt((1 - es * 0.85) / Math.max(0.05, 1 - es))));
     }
     _drift() { // slow level changes for moving sources (robot vacuum)
       const g = this.g; if (!g) return;
@@ -648,9 +662,10 @@
       const mean = a => dbSum(a) - 10 * Math.log10(a.length);
       const speechA = this.talker.on && actI.length ? mean(actI.map(i => U[i])) : null;
       // late speech reverb (> 50 ms) smears the next sounds and masks while the talker talks. It is speech-like and
-      // partly still helps, so it counts 8 dB less than noise (the +15 dB hearing aid target is for noise).
+      // partly still helps, so it counts less than noise; hearing aid users lose clearly more once RT60 passes about
+      // 0.5 s, so the weight grows with the reverberation: -8 dB at 0.4 s or less, -4 dB at 0.8 s or more.
       const lateA = this.talker.on && actI.length ? mean(actI.map(i => R[i]).filter(v => isFinite(v))) : -Infinity;
-      const LATE_W = -8, noiseA = dbSum([noiseOnly, lateA + LATE_W]), noiseLong = dbSum([noiseOnlyLong, lateA + LATE_W]); // fog = noise + echo
+      const LATE_W = -8 + 4 * Math.max(0, Math.min(1, (this.rt - 0.4) / 0.4)), noiseA = dbSum([noiseOnly, lateA + LATE_W]), noiseLong = dbSum([noiseOnlyLong, lateA + LATE_W]); // fog = noise + echo
       const snr = speechA == null ? null : speechA - noiseLong;
       // speech-like maskers (TV talk, radio) cost extra: the brain tries to follow them too
       const on = this.room.sources.filter(s => this.on_[s.id] && !(s.wind && this.mode === 'clean'));
