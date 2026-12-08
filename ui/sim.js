@@ -13,14 +13,23 @@ window.initRoomSim = function ({ L, hearing }) {
   scene.setSource('tvnews', true);
   const VOICE = [['vQuiet', 55], ['vNormal', 60], ['vRaised', 66], ['vShout', 72]];
   let voice = 1, selected = null, loading = false;
-  // per-source volume: offset in dB from the room's default level, 3 dB steps (TV news and sport share one)
+  // per-source volume: offset in dB from the room's default level, 3 dB steps
   const off = {}, VSTEP = 3, VMIN = -12, VMAX = 9;
-  const volIds = id => id === 'tv' ? ['tvnews', 'tvsport'] : [id];
   const baseLv = id => room.sources.find(s => s.id === id).level;
-  function nudge(id, d) {
+  const lvOf = id => baseLv(id) + (off[id] || 0);
+  const tvId = () => scene.isOn('tvsport') ? 'tvsport' : 'tvnews';
+  function nudge(id, d) { // id: a source id ('tv' = the TV channel showing)
+    if (id === 'tv') id = tvId();
     const o = Math.max(VMIN, Math.min(VMAX, (off[id] || 0) + d * VSTEP)); off[id] = o;
-    volIds(id).forEach(x => scene.setLevel(x, baseLv(x) + o));
-    if (!isOn(id)) tap('src', id); else render();
+    scene.setLevel(id, lvOf(id)); render();
+  }
+  // switch one source; the TV shows one channel at a time, and the wind needs the fan running
+  function setSrc(id, on) {
+    if (id === 'tvnews' && on) scene.setSource('tvsport', false);
+    if (id === 'tvsport' && on) scene.setSource('tvnews', false);
+    if (id === 'wind' && on) scene.setSource('fan', true);
+    if (id === 'fan' && !on) scene.setSource('wind', false);
+    scene.setSource(id, on);
   }
   scene.setTalker({ level: VOICE[voice][1], facing: true });
   scene.setMode(E.store.get('simMode', 'aided'));
@@ -35,9 +44,7 @@ window.initRoomSim = function ({ L, hearing }) {
       if (id === 'tv') { // off -> news -> sports -> off
         const n = scene.isOn('tvnews'), s = scene.isOn('tvsport');
         scene.setSource('tvnews', !n && !s); scene.setSource('tvsport', n);
-      } else if (id === 'fan' && scene.isOn('fan')) { scene.setSource('fan', false); scene.setSource('wind', false); }
-      else if (id === 'wind') { const on = scene.toggle('wind'); if (on) scene.setSource('fan', true); }
-      else scene.toggle(id);
+      } else setSrc(id, !scene.isOn(id));
     } else { absOn[id] = !absOn[id]; scene.setRT(rtNow()); }
     selected = { kind, id }; render(); ensureRunning();
   }
@@ -48,13 +55,30 @@ window.initRoomSim = function ({ L, hearing }) {
   });
   scene.on('event', e => { const c = e.id === 'dog' ? 'bark' : 'ring'; svg.classList.add(c); clearTimeout(svg['_' + c]); svg['_' + c] = setTimeout(() => svg.classList.remove(c), Math.min(4000, e.dur * 1000)); });
 
-  // ----- chips (same actions, also the accessible list) -----
-  const CHIPS = [['tv'], ['radio'], ['fan'], ['wind'], ['vacuum'], ['robot'], ['dog'], ['console'], ['traffic'], ['phone']];
+  // ----- one row per sound: on/off switch and its own volume (built once, updated in render) -----
+  const ROWS = ['tvnews', 'tvsport', 'radio', 'fan', 'wind', 'vacuum', 'robot', 'dog', 'console', 'traffic', 'phone'];
+  function buildRows() {
+    $('simSrcs').innerHTML = ROWS.map(id => `<div class="srow" data-row="${id}"><button class="stog" data-tog="${id}" role="switch"><i aria-hidden="true"></i><span></span></button>` +
+      `<div class="svol" role="group"><button data-vol="-1">−</button><output></output><button data-vol="1">+</button></div></div>`).join('');
+  }
   function chips() {
-    $('simSrcs').innerHTML = CHIPS.map(([id]) => `<button data-src="${id}" aria-pressed="${isOn(id)}">${id === 'tv' ? t('srcTv') + (scene.isOn('tvsport') ? ': ' + t('tvSport') : scene.isOn('tvnews') ? ': ' + t('tvNews') : '') : srcName(id)}</button>`).join('');
+    if (!$('simSrcs').firstChild) buildRows();
+    $('simSrcs').querySelectorAll('.srow').forEach(r => {
+      const id = r.dataset.row, on = scene.isOn(id), name = srcName(id), lv = Math.round(lvOf(id));
+      r.classList.toggle('on', on);
+      const tg = r.querySelector('.stog'); tg.setAttribute('aria-checked', on); tg.querySelector('span').textContent = name;
+      r.querySelector('output').textContent = `${lv} dB(A)`;
+      r.querySelector('.svol').setAttribute('aria-label', `${t('volAria')}: ${name}`);
+      r.querySelector('[data-vol="-1"]').setAttribute('aria-label', `${t('volDown')} ${name}`); r.querySelector('[data-vol="1"]').setAttribute('aria-label', `${t('volUp')} ${name}`);
+      r.querySelector('[data-vol="-1"]').disabled = (off[id] || 0) <= VMIN; r.querySelector('[data-vol="1"]').disabled = (off[id] || 0) >= VMAX;
+    });
     $('simAbs').innerHTML = room.absorbers.map(a => `<button data-abs="${a.id}" aria-pressed="${absOn[a.id]}">${nm(a.name)}</button>`).join('');
   }
-  $('simSrcs').onclick = e => { const b = e.target.closest('button'); if (b) tap('src', b.dataset.src); };
+  $('simSrcs').onclick = e => {
+    const v = e.target.closest('[data-vol]'), tg = e.target.closest('[data-tog]');
+    if (v) { const id = v.closest('.srow').dataset.row; nudge(id, +v.dataset.vol); selected = { kind: 'src', id: id.startsWith('tv') ? 'tv' : id }; render(); }
+    else if (tg) { const id = tg.dataset.tog; setSrc(id, !scene.isOn(id)); selected = { kind: 'src', id: id.startsWith('tv') ? 'tv' : id }; render(); ensureRunning(); }
+  };
   $('simAbs').onclick = e => { const b = e.target.closest('button'); if (b) tap('abs', b.dataset.abs); };
 
   // ----- talker and mode controls -----
@@ -63,7 +87,6 @@ window.initRoomSim = function ({ L, hearing }) {
   $('simModes').onclick = e => { const b = e.target.closest('button'); if (!b) return; scene.setMode(b.dataset.m); E.store.set('simMode', b.dataset.m); render(); ensureRunning(); };
   $('simPlay').onclick = () => ensureRunning(true);
   $('simPause').onclick = () => scene.stop();
-  $('simSel').onclick = e => { const b = e.target.closest('[data-vol]'); if (b && selected) nudge(selected.id, +b.dataset.vol); };
 
   async function ensureRunning(force) {
     if (scene.running || loading) return;
@@ -121,9 +144,8 @@ window.initRoomSim = function ({ L, hearing }) {
     if (selected) {
       const { kind, id } = selected, on = kind === 'src' ? isOn(id) : absOn[id];
       const name = kind === 'src' ? srcName(id) : nm(room.absorbers.find(a => a.id === id).name);
-      const lvId = kind === 'src' ? (id === 'tv' ? (scene.isOn('tvsport') ? 'tvsport' : 'tvnews') : id) : null;
-      const vol = lvId ? `<span class="selvol" role="group" aria-label="${t('volAria')}"><button data-vol="-1" aria-label="${t('volDown')}">−</button><span>${Math.round(baseLv(lvId) + (off[id] || 0))} dB(A)</span><button data-vol="1" aria-label="${t('volUp')}">+</button></span>` : '';
-      $('simSel').innerHTML = `<b>${name}</b> <span class="selst">${t(kind === 'src' ? (on ? 'selOn' : 'selOff') : (on ? 'selHere' : 'selGone'))}</span>${vol}<br><span>${t('ex_' + id)}</span>`;
+      const lv = kind === 'src' && on ? ` · ${Math.round(lvOf(id === 'tv' ? tvId() : id))} dB(A)` : '';
+      $('simSel').innerHTML = `<b>${name}</b> <span class="selst">${t(kind === 'src' ? (on ? 'selOn' : 'selOff') : (on ? 'selHere' : 'selGone'))}${lv}</span><br><span>${t('ex_' + id)}</span>`;
     } else $('simSel').textContent = t('simHint');
     chips();
   }

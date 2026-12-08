@@ -257,4 +257,20 @@ body.live .rsub{font-size:clamp(16px,4.2vw,19px)}
 @keyframes rvHa{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.4)}}
 @media (prefers-reduced-motion:reduce){.roomsvg *{animation:none!important}}
 .fig.agsmall{height:220px;margin:4px 0 8px}
-.selvol{display:inline-flex;align-items:center;gap:6px;margin-left:10px;vertical-align:middle;color:#fff;font-size:14px;font-weight:700}.selvol button{min-height:40px;width:40px;padding:0;border-radius:50%;font-size:18px;line-height:1}
+.srows{display:flex;flex-direction:column;gap:2px;margin:0 -6px}
+.srow{display:flex;align-items:center;gap:8px;padding:2px 6px;border-radius:12px}
+.srow.on{background:rgba(255,255,255,.08)}
+.stog{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 6px;border:0;background:none;text-align:left;font-size:15px;font-weight:700;color:var(--mute);min-width:0}
+.stog span{min-width:0;overflow-wrap:break-word;line-height:1.25}
+.stog i{flex:none;position:relative;width:38px;height:22px;border-radius:99px;background:rgba(255,255,255,.22);transition:background .2s}
+.stog i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.srow.on .stog{color:#fff}.srow.on .stog i{background:#4f8df0}.srow.on .stog i::after{transform:translateX(16px)}
+.svol{flex:none;display:flex;align-items:center;gap:4px}
+.svol button{min-height:40px;width:40px;padding:0;border-radius:50%;font-size:18px;line-height:1}
+.svol output{min-width:58px;text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--mute)}
+.srow.on .svol output{color:#fff}
+@media (max-width:400px){
+.srow{gap:4px}.stog{gap:8px;font-size:14px;padding:4px 2px}
+.stog i{width:34px;height:20px}.stog i::after{width:14px;height:14px}.srow.on .stog i::after{transform:translateX(14px)}
+.svol{gap:2px}.svol button{width:36px;min-height:36px;font-size:16px}.svol output{min-width:54px;font-size:13px}
+}

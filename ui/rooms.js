@@ -21,7 +21,7 @@ window.ROOMS = [{
     { id: 'fan', level: 48, name: { sv: 'Golvfläkt', en: 'Floor fan' }, url: 'sim/vardagsrum/fan.mp3' },
     { id: 'wind', level: 72, wind: true, name: { sv: 'Fläkten blåser på hörapparaten', en: 'Fan blowing on the hearing aid' }, url: 'sim/vardagsrum/wind.mp3' },
     { id: 'vacuum', level: 70, name: { sv: 'Dammsugare', en: 'Vacuum cleaner' }, url: 'sim/vardagsrum/vacuum.mp3' },
-    { id: 'robot', level: 54, drift: 5, name: { sv: 'Robotdammsugare', en: 'Robot vacuum' }, url: 'sim/vardagsrum/robot.mp3' },
+    { id: 'robot', level: 54, drift: 5, name: { sv: 'Robot\u00addammsugare', en: 'Robot vacuum' }, url: 'sim/vardagsrum/robot.mp3' },
     { id: 'dog', level: 78, event: true, every: [5, 12], name: { sv: 'Hund som skäller', en: 'Barking dog' }, url: 'sim/vardagsrum/dog.mp3' },
     { id: 'console', level: 33, name: { sv: 'Spelkonsol', en: 'Games console' }, url: 'sim/vardagsrum/console.mp3' },
     { id: 'traffic', level: 48, name: { sv: 'Trafik genom öppet fönster', en: 'Traffic through an open window' }, url: 'sim/vardagsrum/traffic.mp3' },
