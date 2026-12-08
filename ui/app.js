@@ -13,40 +13,46 @@ const PRESETS = [[40, 45, 50, 55, 60, 65, 70, 70], [15, 20, 25, 35, 40, 45, 50, 
 
 // ================= LISTENING EXAMPLES TAB =================
 // ----- audiogram (the child's hearing): drag the rings, blue shows the sound right now -----
-const ag = $('ag'), YMIN = -10, YMAX = 120;
-let geo = null, drag = -1, viz = null;
-const lx = f => { const a = Math.log(200), b = Math.log(10000); return geo.l + (Math.log(f) - a) / (b - a) * (geo.w - geo.l - geo.r); };
-const ly = d => geo.t + (d - YMIN) / (YMAX - YMIN) * (geo.h - geo.t - geo.b);
-function drawAg() {
-  const W = ag.clientWidth, H = ag.clientHeight; if (!W) return;
-  const narrow = W < 520, hl = sim.hl;
-  geo = { w: W, h: H, l: narrow ? 34 : 46, r: 12, t: 26, b: 12 };
-  let s = '';
-  for (let d = 0; d <= 120; d += narrow ? 20 : 10) s += `<line x1="${geo.l}" x2="${W - geo.r}" y1="${ly(d)}" y2="${ly(d)}" stroke="var(--line)"/><text x="${geo.l - 6}" y="${ly(d) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${d}</text>`;
-  for (const [f, tx] of [[250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k']]) s += `<line x1="${lx(f)}" x2="${lx(f)}" y1="${geo.t}" y2="${H - geo.b}" stroke="var(--line)"/><text x="${lx(f)}" y="16" text-anchor="middle" font-size="12" fill="var(--mute)">${tx}${f === 250 && !narrow ? ' Hz' : ''}</text>`;
-  s += `<rect x="${geo.l}" y="${ly(-10)}" width="${W - geo.l - geo.r}" height="${ly(20) - ly(-10)}" fill="var(--mute)" opacity=".12"/>`;
-  s += `<text x="${W - geo.r - 6}" y="${ly(18)}" text-anchor="end" font-size="12" fill="var(--mute)">${t('agNormal')}</text>`;
-  if (!narrow) s += `<text x="${geo.l + 6}" y="${H - geo.b - 8}" font-size="12" fill="var(--mute)">${t('agAxis')}</text>`;
-  s += `<g id="vz"></g><polyline points="${AUD_F.map((f, i) => `${lx(f)},${ly(hl[i])}`).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
-  AUD_F.forEach((f, i) => s += `<circle data-i="${i}" cx="${lx(f)}" cy="${ly(hl[i])}" r="${narrow ? 10 : 9}" fill="var(--bg)" stroke="var(--red)" stroke-width="3" style="cursor:ns-resize" tabindex="0" role="slider" aria-label="${f} Hz" aria-valuenow="${hl[i]}" aria-valuemin="-10" aria-valuemax="120"/>`);
-  ag.innerHTML = s;
-  ag.innerHTML = s;
+const YMIN = -10, YMAX = 120;
+let viz = null;
+// draggable audiogram editor; used in Lyssningsexempel (with the live sound overlay) and in the Simulator
+function makeAg(ag, opt = {}) {
+  let geo = null, drag = -1;
+  const lx = f => { const a = Math.log(200), b = Math.log(10000); return geo.l + (Math.log(f) - a) / (b - a) * (geo.w - geo.l - geo.r); };
+  const ly = d => geo.t + (d - YMIN) / (YMAX - YMIN) * (geo.h - geo.t - geo.b);
+  function draw() {
+    const W = ag.clientWidth, H = ag.clientHeight; if (!W) return;
+    const narrow = W < 520, hl = sim.hl;
+    geo = { w: W, h: H, l: narrow ? 34 : 46, r: 12, t: 26, b: 12 };
+    let s = '';
+    for (let d = 0; d <= 120; d += narrow ? 20 : 10) s += `<line x1="${geo.l}" x2="${W - geo.r}" y1="${ly(d)}" y2="${ly(d)}" stroke="var(--line)"/><text x="${geo.l - 6}" y="${ly(d) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${d}</text>`;
+    for (const [f, tx] of [[250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k']]) s += `<line x1="${lx(f)}" x2="${lx(f)}" y1="${geo.t}" y2="${H - geo.b}" stroke="var(--line)"/><text x="${lx(f)}" y="16" text-anchor="middle" font-size="12" fill="var(--mute)">${tx}${f === 250 && !narrow ? ' Hz' : ''}</text>`;
+    s += `<rect x="${geo.l}" y="${ly(-10)}" width="${W - geo.l - geo.r}" height="${ly(20) - ly(-10)}" fill="var(--mute)" opacity=".12"/>`;
+    s += `<text x="${W - geo.r - 6}" y="${ly(18)}" text-anchor="end" font-size="12" fill="var(--mute)">${t('agNormal')}</text>`;
+    if (!narrow) s += `<text x="${geo.l + 6}" y="${H - geo.b - 8}" font-size="12" fill="var(--mute)">${t('agAxis')}</text>`;
+    s += `${opt.viz ? '<g class="vz"></g>' : ''}<polyline points="${AUD_F.map((f, i) => `${lx(f)},${ly(hl[i])}`).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
+    AUD_F.forEach((f, i) => s += `<circle data-i="${i}" cx="${lx(f)}" cy="${ly(hl[i])}" r="${narrow ? 10 : 9}" fill="var(--bg)" stroke="var(--red)" stroke-width="3" style="cursor:ns-resize" tabindex="0" role="slider" aria-label="${f} Hz" aria-valuenow="${hl[i]}" aria-valuemin="-10" aria-valuemax="120"/>`);
+    ag.innerHTML = s;
+  }
+  new ResizeObserver(draw).observe(ag);
+  ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; drag = +c.dataset.i; ag.setPointerCapture(e.pointerId); e.preventDefault(); });
+  ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); setHl(drag, YMIN + (e.clientY - r.top - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
+  ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
+  ag.addEventListener('keydown', e => { const c = e.target.closest('circle'); if (!c) return; const i = +c.dataset.i; if (e.key === 'ArrowDown') { setHl(i, sim.hl[i] + 5); e.preventDefault(); } if (e.key === 'ArrowUp') { setHl(i, sim.hl[i] - 5); e.preventDefault(); } ag.querySelector(`circle[data-i="${i}"]`).focus(); });
+  return { draw, lx, ly, svg: ag, geo: () => geo };
 }
-const agRO = new ResizeObserver(drawAg); agRO.observe(ag);
-function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); setProfile(null); drawAg(); }
-ag.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (!c) return; drag = +c.dataset.i; ag.setPointerCapture(e.pointerId); e.preventDefault(); });
-ag.addEventListener('pointermove', e => { if (drag < 0) return; const r = ag.getBoundingClientRect(); setHl(drag, YMIN + (e.clientY - r.top - geo.t) / (geo.h - geo.t - geo.b) * (YMAX - YMIN)); });
-ag.addEventListener('pointerup', () => drag = -1); ag.addEventListener('pointercancel', () => drag = -1);
-ag.addEventListener('keydown', e => { const c = e.target.closest('circle'); if (!c) return; const i = +c.dataset.i; if (e.key === 'ArrowDown') { setHl(i, sim.hl[i] + 5); e.preventDefault(); } if (e.key === 'ArrowUp') { setHl(i, sim.hl[i] - 5); e.preventDefault(); } ag.querySelector(`circle[data-i="${i}"]`).focus(); });
+const agMain = makeAg($('ag'), { viz: true }), agRoom = makeAg($('agRoom'));
+function drawAg() { agMain.draw(); agRoom.draw(); }
+function setHl(i, v) { const hl = sim.hl.slice(); hl[i] = Math.max(-10, Math.min(120, Math.round(v / 5) * 5)); sim.setAudiogram(hl); setProfile(null); drawAg(); if (typeof roomSim !== 'undefined') roomSim.hearingChanged(); }
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 L.onChange(drawAg);
 // hearing aid setting (child / adult prescription)
 const renderRule = () => $('rule').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rule === sim.rule));
-$('rule').querySelectorAll('button').forEach(b => b.onclick = () => { sim.setRule(b.dataset.rule); renderRule(); });
+$('rule').querySelectorAll('button').forEach(b => b.onclick = () => { sim.setRule(b.dataset.rule); renderRule(); roomSim.hearingChanged(); });
 renderRule();
 
 function drawViz(cur) {
-  const g = ag.querySelector('#vz'); if (!g || !geo) return;
+  const g = agMain.svg.querySelector('.vz'), { lx, ly } = agMain; if (!g || !agMain.geo()) return;
   if (!cur) { g.innerHTML = ''; return; }
   let pts = [], dots = '';
   cur.layout.bands.forEach((b, j) => {
