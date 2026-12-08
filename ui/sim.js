@@ -83,7 +83,7 @@ window.initRoomSim = function ({ L, hearing }) {
     const ic = $('simVIcon'); ic.textContent = r.grade ? GICON[r.grade] : ''; ic.dataset.l = r.grade || '';
     const hd = r.grade ? t('sg_' + r.grade) : t('vWait'); if ($('simHead').textContent !== hd) $('simHead').textContent = hd; // announced only when it changes
     const who = t(r.hearingAid ? 'whoHa' : 'whoNh');
-    const snr = r.snr == null ? '' : t('simSnr', { n: (r.snr > 0 ? '+' : '') + Math.round(r.snr), g: r.goal });
+    const sn = r.snr == null ? null : Math.round(r.snr), snr = sn == null ? '' : t('simSnr', { n: (sn > 0 ? '+' : '') + sn, g: r.goal });
     $('simWhy').textContent = [who, snr, r.worst ? t('simWorst', { x: srcName(r.worst) }) : ''].filter(Boolean).join(' · ');
     $('simFogBox').setAttribute('aria-label', `${t('vNoise')} ${Math.round(r.noiseA)} dB(A). ${snr}`);
   });

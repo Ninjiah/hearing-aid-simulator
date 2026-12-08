@@ -518,36 +518,36 @@
       await healthyCtx(); await this.load();
       const ctx = audio.ctx, fs = ctx.sampleRate, g = this.g = { srcs: {}, timers: [] };
       const gain = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
-      g.u = gain(1); g.d = gain(1);
+      g.u = gain(1); g.d = gain(1); g.r = gain(1); // useful speech, noise, late speech reverb
       g.convE = ctx.createConvolver(); g.convL = ctx.createConvolver(); g.convN = ctx.createConvolver();
       for (const c of [g.convE, g.convL, g.convN]) c.normalize = false;
-      g.convE.connect(g.u); g.convL.connect(g.d); g.convN.connect(g.d);
+      g.convE.connect(g.u); g.convL.connect(g.r); g.convN.connect(g.d);
       // talker: level -> [facing filter -> direct] + [reverb send -> early (useful) / late (masking)]
-      g.tLevel = gain(0); g.tShelf = ctx.createBiquadFilter(); g.tShelf.type = 'highshelf'; g.tShelf.frequency.value = 1500;
-      g.tDirect = gain(0); g.tSend = gain(0);
+      g.tLevel = gain(0); g.tShelf = ctx.createBiquadFilter(); g.tShelf.type = 'highshelf'; g.tShelf.frequency.value = 1200;
+      g.tDirect = gain(0); g.tSendE = gain(0); g.tSendL = gain(0);
       g.tLevel.connect(g.tShelf); g.tShelf.connect(g.tDirect); g.tDirect.connect(g.u);
-      g.tLevel.connect(g.tSend); g.tSend.connect(g.convE); g.tSend.connect(g.convL);
+      g.tLevel.connect(g.tSendE); g.tSendE.connect(g.convE); g.tLevel.connect(g.tSendL); g.tSendL.connect(g.convL);
       g.nSend = gain(1); g.nSend.connect(g.convN);
       // one stereo bus into the processor: channel 0 = useful, channel 1 = masking
-      const mg = ctx.createChannelMerger(2); g.u.connect(mg, 0, 0); g.d.connect(mg, 0, 1);
-      const sp = g.sp = ctx.createScriptProcessor(2048, 2, 1);
-      sp.channelCountMode = 'explicit'; sp.channelCount = 2;
+      const mg = ctx.createChannelMerger(3); g.u.connect(mg, 0, 0); g.d.connect(mg, 0, 1); g.r.connect(mg, 0, 2);
+      const sp = g.sp = ctx.createScriptProcessor(2048, 3, 1);
+      sp.channelCountMode = 'explicit'; sp.channelCount = 3; sp.channelInterpretation = 'discrete'; mg.channelInterpretation = 'discrete';
       mg.connect(sp); sp.connect(audio.master);
       // analysis: two analyzers (useful, masking) on the acoustic signal at the listener
-      const anU = g.anU = new RoomAnalyzer(fs), anD = g.anD = new RoomAnalyzer(fs); anU.maxBlocks = anD.maxBlocks = 300;
+      const anU = g.anU = new RoomAnalyzer(fs), anD = g.anD = new RoomAnalyzer(fs), anR = g.anR = new RoomAnalyzer(fs); anU.maxBlocks = anD.maxBlocks = anR.maxBlocks = 300;
       this.blocks = []; this.blockCount = 0;
       let inR = 1e-6, haR = 1e-6;
       g.ha = null; g.hs = null;
       sp.onaudioprocess = ev => {
         audio.lastBlock = Date.now();
-        const u = ev.inputBuffer.getChannelData(0), d = ev.inputBuffer.getChannelData(1), out = ev.outputBuffer.getChannelData(0);
-        const n0 = anU.blockCount; anU.push(u); anD.push(d);
+        const u = ev.inputBuffer.getChannelData(0), d = ev.inputBuffer.getChannelData(1), r = ev.inputBuffer.getChannelData(2), out = ev.outputBuffer.getChannelData(0);
+        const n0 = anU.blockCount; anU.push(u); anD.push(d); anR.push(r);
         for (let k = n0; k < anU.blockCount; k++) { // one combined block per 100 ms, for the fog's speech line
-          const bu = anU.blocks[anU.blocks.length - 1 - (anU.blockCount - 1 - k)], bd = anD.blocks[anD.blocks.length - 1 - (anD.blockCount - 1 - k)];
-          if (!bu || !bd) continue;
-          this.blocks.push({ la: dbSum([bu.la, bd.la]), u: bu.la, d: bd.la }); this.blockCount++; if (this.blocks.length > 300) this.blocks.shift();
+          const at = an => an.blocks[an.blocks.length - 1 - (an.blockCount - 1 - k)], bu = at(anU), bd = at(anD), br = at(anR);
+          if (!bu || !bd || !br) continue;
+          this.blocks.push({ la: dbSum([bu.la, bd.la, br.la]), u: bu.la, d: bd.la, r: br.la }); this.blockCount++; if (this.blocks.length > 300) this.blocks.shift();
         }
-        const x = new Float32Array(u.length); let si = 0; for (let i = 0; i < x.length; i++) { x[i] = u[i] + d[i]; si += x[i] * x[i]; }
+        const x = new Float32Array(u.length); let si = 0; for (let i = 0; i < x.length; i++) { x[i] = u[i] + d[i] + r[i]; si += x[i] * x[i]; }
         if (this.mode === 'clean') { out.set(x); return; }
         if (!g.ha) { g.ha = makeHearingAid(fs, this.hl, { rule: this.rule }); g.hs = makeHearingLoss(fs, this.hl); }
         const y = g.ha.process(x);
@@ -606,11 +606,16 @@
         const n = g.srcs[s.id], on = this.on_[s.id] && !(s.wind && this.mode === 'clean'); // wind noise exists only at the hearing aid microphone
         set(n.lv.gain, on ? 10 ** ((this.lv[s.id] - 70) / 20) : 0); set(n.dir.gain, s.wind ? 1 : dir);
       }
-      // talker: level is dB(A) at 1 m straight ahead. Facing away: direct sound -6 dB and highs another -8 dB (speech directivity).
-      const tk = this.talker, f = tk.facing;
+      // talker: level is dB(A) at 1 m straight ahead.
+      // Talking into the room (listener beside/behind the talker's head): the direct sound drops about 8 dB and the
+      // highs another 10 dB (head shadow and mouth directivity), and the strong early reflections now come from the far
+      // walls, later and weaker: 30 % of the early energy moves into the late, smearing part. The total reverberant
+      // energy stays the same (same voice power, same room). So: less clear sound, same echo, dull and distant speech.
+      const tk = this.talker, f = tk.facing, tRev = 1 / this._rc(2), es = this._earlyShare || 0.6;
       set(g.tLevel.gain, tk.on ? 10 ** ((tk.level - 70) / 20) : 0);
-      set(g.tDirect.gain, (1 / dist) * (f ? 1 : 0.5)); set(g.tShelf.gain, f ? 0 : -8);
-      set(g.tSend.gain, 1 / this._rc(2)); // reverberant speech level relative to 1 m direct, talker directivity Q = 2
+      set(g.tDirect.gain, (1 / dist) * (f ? 1 : 10 ** (-8 / 20))); set(g.tShelf.gain, f ? 0 : -10);
+      set(g.tSendE.gain, tRev * (f ? 1 : Math.sqrt(0.7)));
+      set(g.tSendL.gain, tRev * (f ? 1 : Math.sqrt((1 - es * 0.7) / Math.max(0.05, 1 - es))));
     }
     _drift() { // slow level changes for moving sources (robot vacuum)
       const g = this.g; if (!g) return;
@@ -635,11 +640,17 @@
     // Listener: normal hearing in 'clean' mode, hearing aid user otherwise (needs about 10 dB better SNR).
     _tick() {
       const g = this.g; if (!g || g.anU.blocks.length < 10) return;
-      const U = g.anU.blocks.slice(-80).map(b => b.la), D = g.anD.blocks.slice(-20).map(b => b.la), Dl = g.anD.blocks.slice(-60).map(b => b.la);
-      // noise = median of the masking blocks: short loud events (a bark) do not count as steady background
-      const noiseA = pctl(D, 0.5), noiseLong = pctl(Dl, 0.5);
-      const top = pctl(U, 0.95), act = U.filter(v => v > top - 20); // active speech, as the sound files are calibrated
-      const speechA = this.talker.on && act.length ? dbSum(act) - 10 * Math.log10(act.length) : null;
+      const U = g.anU.blocks.slice(-80).map(b => b.la), R = g.anR.blocks.slice(-80).map(b => b.la);
+      const D = g.anD.blocks.slice(-20).map(b => b.la), Dl = g.anD.blocks.slice(-60).map(b => b.la);
+      // noise = median of the noise blocks: short loud events (a bark) do not count as steady background
+      const noiseOnly = pctl(D, 0.5), noiseOnlyLong = pctl(Dl, 0.5);
+      const top = pctl(U, 0.95), actI = U.map((v, i) => v > top - 20 ? i : -1).filter(i => i >= 0); // active speech blocks
+      const mean = a => dbSum(a) - 10 * Math.log10(a.length);
+      const speechA = this.talker.on && actI.length ? mean(actI.map(i => U[i])) : null;
+      // late speech reverb (> 50 ms) smears the next sounds and masks while the talker talks. It is speech-like and
+      // partly still helps, so it counts 8 dB less than noise (the +15 dB hearing aid target is for noise).
+      const lateA = this.talker.on && actI.length ? mean(actI.map(i => R[i]).filter(v => isFinite(v))) : -Infinity;
+      const LATE_W = -8, noiseA = dbSum([noiseOnly, lateA + LATE_W]), noiseLong = dbSum([noiseOnlyLong, lateA + LATE_W]); // fog = noise + echo
       const snr = speechA == null ? null : speechA - noiseLong;
       // speech-like maskers (TV talk, radio) cost extra: the brain tries to follow them too
       const on = this.room.sources.filter(s => this.on_[s.id] && !(s.wind && this.mode === 'clean'));
@@ -653,10 +664,10 @@
       // short events (bark, ring) mask far less than their peak level suggests
       const parts = on.map(s => ({ id: s.id, db: this.lv[s.id] + (s.wind ? 0 : revDb) + (s.speechLike ? informational : 0) - (s.event ? 20 : 0) }));
       const dist = this.room.talkerDistance || 1.5, rc = this._rc(2);
-      if (this.talker.on) parts.push({ id: 'reverb', db: this.talker.level - 20 * Math.log10(rc) + 10 * Math.log10(Math.max(1e-3, 1 - (this._earlyShare || 0.8))) });
+      if (this.talker.on && isFinite(lateA)) parts.push({ id: 'reverb', db: lateA + LATE_W });
       parts.sort((a, b) => b.db - a.db);
       const directA = this.talker.level - 20 * Math.log10(dist) - (this.talker.facing ? 0 : 6);
-      this.result = { speechA, noiseA, noiseLong, snr, eff, goal, grade, hearingAid, worst: parts[0] && speechA != null && parts[0].db > speechA - goal ? parts[0].id : null,
+      this.result = { speechA, noiseA, noiseLong, noiseOnly, lateA, snr, eff, goal, grade, hearingAid, worst: parts[0] && speechA != null && parts[0].db > speechA - goal ? parts[0].id : null,
         rt: this.rt, criticalDistance: rc, directA, informational };
       this.emit('update', this.result);
     }
