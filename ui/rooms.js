@@ -1,5 +1,5 @@
 /* Simulator rooms. Levels are dB(A) at the listener (typical values from the "Hemma noise disturbances" list).
-   Sounds: sim/<room>/<id>.mp3, made by gen_sim_sounds.py (ElevenLabs sound effects; talker: Piper TTS Swedish NST voice, CC0).
+   Sounds: sim/<room>/<id>.mp3, made by gen_sim_sounds.py from ElevenLabs sound effects (eleven_text_to_sound_v3); talker: Piper TTS Swedish NST voice (CC0).
    absorbers: acoustic items the user can toggle; area = absorption in m² sabine. RT60 = 0.161 * volume / total area. */
 window.ROOMS = [{
   id: 'vardagsrum', env: 'home',
@@ -23,6 +23,6 @@ window.ROOMS = [{
     { id: 'dog', level: 82, event: true, every: [5, 12], name: { sv: 'Hund som skäller', en: 'Barking dog' }, url: 'sim/vardagsrum/dog.mp3' },
     { id: 'console', level: 40, name: { sv: 'Spelkonsol', en: 'Games console' }, url: 'sim/vardagsrum/console.mp3' },
     { id: 'traffic', level: 52, name: { sv: 'Trafik genom öppet fönster', en: 'Traffic through an open window' }, url: 'sim/vardagsrum/traffic.mp3' },
-    { id: 'phone', level: 64, event: true, every: [10, 20], name: { sv: 'Telefon', en: 'Phone' }, url: 'sim/vardagsrum/phone.mp3' }
+    { id: 'phone', level: 64, event: true, every: [12, 25], name: { sv: 'Telefon', en: 'Phone' }, url: 'sim/vardagsrum/phone.mp3' }
   ]
 }];
